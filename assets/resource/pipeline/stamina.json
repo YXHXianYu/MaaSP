@@ -1,0 +1,57 @@
+{
+    "SP_ClaimStamina": {
+        "desc": "历练清体力入口：进入 F2 -> 历练 -> 日常筹备（三大基础资源本），只消耗自然精力，不足 30 点安全跳过",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Starting": "开始执行「历练清体力（日常筹备）」"
+        },
+        "next": [
+            "SP_Stamina_RunDailyPrep"
+        ]
+    },
+    "SP_Stamina_CfgTarget": {
+        "desc": "目标副本配置节点（由 interface.json StaminaTarget 选项覆写）",
+        "attach": {
+            "target": "auto",
+            "fallback_unlocked": true
+        }
+    },
+    "SP_Stamina_CfgBudget": {
+        "desc": "精力预算上限配置节点（由 interface.json StaminaBudget 选项覆写）",
+        "attach": {
+            "max_stamina": 240
+        }
+    },
+    "SP_Stamina_CfgDouble": {
+        "desc": "双倍领奖开关配置节点（由 interface.json StaminaPreferDouble 选项覆写）",
+        "attach": {
+            "prefer_double": true
+        }
+    },
+    "SP_Stamina_CfgAutoCombat": {
+        "desc": "自动战斗开关配置节点（由 interface.json StaminaAutoCombat 选项覆写）",
+        "attach": {
+            "auto_combat": true
+        }
+    },
+    "SP_Stamina_RunDailyPrep": {
+        "desc": "调用 Python AgentServer 执行自然精力校验、解锁副本传送、最高难度选择、自动战斗与奖励领取",
+        "recognition": "DirectHit",
+        "action": "Custom",
+        "custom_action": "SP_StaminaDailyPrep",
+        "custom_action_param": {
+            "max_runs": 10
+        },
+        "next": [
+            "SP_Stamina_Done"
+        ]
+    },
+    "SP_Stamina_Done": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "历练清体力执行完毕"
+        }
+    }
+}

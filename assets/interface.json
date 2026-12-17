@@ -1,0 +1,791 @@
+{
+    // MaaSP - Project Interface V2 配置（对齐 MaaEnd 的 pretask + AgentServer + task 架构）
+    // 文档：https://maafw.xyz/docs/3.3-ProjectInterfaceV2
+    "interface_version": 2,
+    "name": "MaaSP",
+    "description": "基于 MaaFramework 开发的《白银之城》（Silver Palace）PC 端日常自动化助手。",
+    "contact": "https://github.com/YXHXianYu/MaaSP/issues",
+    "license": "MIT",
+    "welcome": "欢迎使用 **MaaSP**！\n\n- 请以 **管理员权限** 运行 MXU（与游戏客户端权限一致）。\n- 勾选 **「🚀 启动游戏 (PC)」** 后，即使游戏尚未打开，点击「开始任务」也会先自动拉起游戏，再连接窗口执行日常。\n- **历练清体力** 仅消耗自然精力，严禁购买体力或使用恢复药剂；精力不足 30 点或副本未解锁时自动安全跳过。\n- 游戏建议使用 **简体中文 16:9 分辨率**（推荐 `1920x1080` 或 `2048x1152`）。",
+    "github": "https://github.com/YXHXianYu/MaaSP",
+    "version": "0.3.0",
+    "controller": [
+        {
+            "name": "Win32-Front",
+            "label": "电脑端 · 前台（稳定推荐）",
+            "description": "稳定性最好，使用 FramePool (WGC) 截图 + Seize 前台鼠键控制；支持历练清体力与自动战斗，配合「🚀 启动游戏 (PC)」无需提前打开游戏。",
+            "type": "Win32",
+            "display_short_side": 720,
+            "permission_required": true,
+            "win32": {
+                "class_regex": "^UnrealWindow$",
+                "window_regex": "^SilverPalace\\s*$",
+                "screencap": "FramePool",
+                "mouse": "Seize",
+                "keyboard": "Seize"
+            }
+        },
+        {
+            "name": "Win32-Background",
+            "label": "电脑端 · 后台模式",
+            "description": "使用 FramePool (WGC) 截图 + PostMessageWithCursorPos 鼠键控制，适合常规收菜；历练清体力需切回前台模式。",
+            "type": "Win32",
+            "display_short_side": 720,
+            "permission_required": true,
+            "win32": {
+                "class_regex": "^UnrealWindow$",
+                "window_regex": "^SilverPalace\\s*$",
+                "screencap": "FramePool",
+                "mouse": "PostMessageWithCursorPos",
+                "keyboard": "PostMessageWithCursorPos"
+            }
+        }
+    ],
+    "resource": [
+        {
+            "name": "CN",
+            "label": "国服（简体中文）",
+            "description": "《白银之城》简体中文 PC 客户端资源包",
+            "path": [
+                "./resource"
+            ]
+        }
+    ],
+    "agent": {
+        "child_exec": "../.venv/Scripts/python.exe",
+        "child_args": [
+            "agent/main.py"
+        ]
+    },
+    "pretask": [
+        {
+            "name": "LaunchGamePC",
+            "label": "🚀 启动游戏 (PC)",
+            "description": "在连接游戏窗口前自动检测并启动《白银之城》客户端，自动处理更新重启、标题页点击与小月卡（若游戏已在运行则直接进入大世界）。",
+            "controller": [
+                "Win32-Front",
+                "Win32-Background"
+            ],
+            "exec": "../.venv/Scripts/python.exe",
+            "args": [
+                "agent/pretask_launch.py"
+            ],
+            "option": [
+                "LaunchMode",
+                "AutoMonthlyCard"
+            ]
+        }
+    ],
+    "task": [
+        {
+            "name": "ClaimStamina",
+            "label": "⚔️ 历练清体力",
+            "description": "进入 F2「历练 → 日常筹备」（资金筹集 / 实战锻炼 / 动机分析），自动选最高已解锁难度刷本并领取奖励。只消耗自然精力，不足 30 点或未解锁传送点自动安全跳过。",
+            "entry": "SP_ClaimStamina",
+            "option": [
+                "StaminaTarget",
+                "StaminaBudget",
+                "StaminaPreferDouble",
+                "StaminaAutoCombat"
+            ]
+        },
+        {
+            "name": "ClaimMail",
+            "label": "📬 领取邮件",
+            "description": "进入邮箱并点击「领取全部」，自动关闭奖励弹窗。",
+            "entry": "SP_ClaimMail",
+            "option": [
+                "ReturnToWorldAfterMail"
+            ]
+        },
+        {
+            "name": "ClaimEvents",
+            "label": "🎉 活动签到",
+            "description": "进入「城中大事」，检查并领取可签到的活动奖励（严格跳过明日可领与待签到）。",
+            "entry": "SP_ClaimEvents",
+            "option": [
+                "Event14Day",
+                "EventOpeningSignin"
+            ]
+        },
+        {
+            "name": "ClaimEstate",
+            "label": "🏛️ 城市地产",
+            "description": "进入「城市地产」，领取左上角普通收益（安全模式，绝不购买或升级地产）。",
+            "entry": "SP_ClaimEstate",
+            "option": [
+                "EstateNormalIncome",
+                "EstateAssistDispatch",
+                "EstateStagePlan"
+            ]
+        },
+        {
+            "name": "ClaimTodo",
+            "label": "📋 城中漫游",
+            "description": "按 F2 打开待办事项「城中漫游」，领取已完成活跃任务与 20/40/60/80/100 档位奖励。",
+            "entry": "SP_ClaimTodo"
+        },
+        {
+            "name": "ClaimPass",
+            "label": "🎖️ 侦探行令",
+            "description": "进入「侦探行令」，先一键收取纪事经验，再领取行录免费档奖励（严格避开付费/买等级按钮）。",
+            "entry": "SP_ClaimPass",
+            "option": [
+                "PassChronicles",
+                "PassFreeRewards"
+            ]
+        },
+        {
+            "name": "ReturnMainWorld",
+            "label": "🏠 返回大世界",
+            "description": "清理残留弹窗并逐级返回，确保最终停留在干净的大世界主界面。",
+            "entry": "SP_EnsureMainWorld"
+        },
+        {
+            "name": "CloseGame",
+            "label": "❌ 关闭游戏 (PC)",
+            "description": "日常全部完成后，通过 ESC 主菜单右上角电源按钮优雅退出游戏。",
+            "entry": "SP_CloseGame",
+            "default_check": false
+        }
+    ],
+    "option": {
+        "LaunchMode": {
+            "type": "select",
+            "label": "启动方式",
+            "description": "游戏未运行时如何启动《白银之城》（已在运行会自动跳过）。",
+            "default_case": "ViaLauncher",
+            "cases": [
+                {
+                    "name": "ViaLauncher",
+                    "label": "通过官方启动器启动",
+                    "option": [
+                        "LauncherPath"
+                    ]
+                },
+                {
+                    "name": "DirectClient",
+                    "label": "直接启动游戏客户端",
+                    "option": [
+                        "ClientPath"
+                    ]
+                }
+            ]
+        },
+        "LauncherPath": {
+            "type": "input",
+            "label": "启动器路径",
+            "description": "留空将自动检测常见路径，或手动选择 `SilverPalaceLauncherCN.exe`。",
+            "inputs": [
+                {
+                    "name": "launcher_exe",
+                    "label": "Launcher 可执行文件",
+                    "input_type": "file",
+                    "default": "D:\\Games\\SilverPalaceLauncherCN\\1.2.8.2416\\SilverPalaceLauncherCN.exe"
+                }
+            ]
+        },
+        "ClientPath": {
+            "type": "input",
+            "label": "游戏客户端路径",
+            "description": "留空将自动检测常见路径，或手动选择 `SilverPalaceClient.exe`。",
+            "inputs": [
+                {
+                    "name": "client_exe",
+                    "label": "客户端可执行文件",
+                    "input_type": "file",
+                    "default": "D:\\Games\\SilverPalaceLauncherCN\\Silver Palace\\SilverPalaceClient.exe"
+                }
+            ]
+        },
+        "AutoMonthlyCard": {
+            "type": "switch",
+            "label": "自动领取小月卡",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_StartGame_ClickMonthlyCard": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_StartGame_ClickMonthlyCard": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
+        "StaminaTarget": {
+            "type": "select",
+            "label": "目标资源本（日常筹备）",
+            "description": "选择三大基础资源本之一，或选「自动选择已解锁副本」（自动按资金筹集 → 实战锻炼 → 动机分析检测传送点）。",
+            "default_case": "AutoUnlocked",
+            "cases": [
+                {
+                    "name": "AutoUnlocked",
+                    "label": "自动选择已解锁副本（推荐）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "auto",
+                                "fallback_unlocked": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Money",
+                    "label": "资金筹集（盎司 / 金币）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "money",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CombatExp",
+                    "label": "实战锻炼（角色阅历 / 经验）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "combat_exp",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "WeaponExp",
+                    "label": "动机分析（武器 / 装备经验）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "weapon_exp",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "StaminaBudget": {
+            "type": "select",
+            "label": "本次精力上限",
+            "description": "单次最多消耗的自然精力上限（只花自然精力，绝不买体力或吃药）。",
+            "default_case": "Max240",
+            "cases": [
+                {
+                    "name": "Max240",
+                    "label": "全部清完（上限 240）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgBudget": {
+                            "attach": {
+                                "max_stamina": 240
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Max180",
+                    "label": "最多 180 精力",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgBudget": {
+                            "attach": {
+                                "max_stamina": 180
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Max150",
+                    "label": "日常达标（最多 150 精力）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgBudget": {
+                            "attach": {
+                                "max_stamina": 150
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Max120",
+                    "label": "最多 120 精力",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgBudget": {
+                            "attach": {
+                                "max_stamina": 120
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Max60",
+                    "label": "最多 60 精力",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgBudget": {
+                            "attach": {
+                                "max_stamina": 60
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Max30",
+                    "label": "仅刷 1 次（30 精力）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgBudget": {
+                            "attach": {
+                                "max_stamina": 30
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "StaminaPreferDouble": {
+            "type": "switch",
+            "label": "优先双倍领取（消耗 60 精力）",
+            "description": "余额与剩余预算 ≥ 60 时自动勾选 x2 双倍奖励，大幅缩短刷本次数。",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgDouble": {
+                            "attach": {
+                                "prefer_double": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgDouble": {
+                            "attach": {
+                                "prefer_double": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "StaminaAutoCombat": {
+            "type": "switch",
+            "label": "自动战斗",
+            "description": "开启后自动中键锁定、连击输出、释放 E/Q 技能与响应中央化解/闪避提示；关闭后仅等待你手动打完并自动领奖。",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgAutoCombat": {
+                            "attach": {
+                                "auto_combat": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgAutoCombat": {
+                            "attach": {
+                                "auto_combat": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "ReturnToWorldAfterMail": {
+            "type": "switch",
+            "label": "完成后返回大世界",
+            "description": "连续执行多个日常任务时建议关闭，直接停在 ESC 菜单可减少切屏耗时。",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Mail_Done": {
+                            "next": [
+                                "SP_EnsureMainWorld"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Mail_Done": {
+                            "next": []
+                        }
+                    }
+                }
+            ]
+        },
+        "Event14Day": {
+            "type": "switch",
+            "label": "十四日推演",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Events_Tab14Day": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Events_Tab14Day": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
+        "EventOpeningSignin": {
+            "type": "switch",
+            "label": "开幕签到",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Events_TabOpening": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Events_TabOpening": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
+        "EstateNormalIncome": {
+            "type": "switch",
+            "label": "领取普通收益",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Estate_ClickNormalIncome": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Estate_ClickNormalIncome": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
+        "EstateAssistDispatch": {
+            "type": "switch",
+            "label": "地产协助派遣（待实机校准）",
+            "description": "OCR 优先版骨架，面向已解锁城市地产协助派遣功能的账号，默认关闭。",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Estate_AssistDispatch_Entry": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Estate_AssistDispatch_Entry": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
+        "EstateStagePlan": {
+            "type": "switch",
+            "label": "地产阶段计划领奖（待实机校准）",
+            "description": "OCR 优先版骨架，面向已解锁城市地产阶段计划的账号，默认关闭。",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Estate_StagePlan_Entry": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Estate_StagePlan_Entry": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
+        "PassChronicles": {
+            "type": "switch",
+            "label": "收取纪事经验",
+            "description": "依次检查当日纪事、本周纪事、本期纪事并点击一键收取。",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Pass_GoChroniclesTab": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Pass_GoChroniclesTab": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
+        "PassFreeRewards": {
+            "type": "switch",
+            "label": "领取行录免费档",
+            "description": "仅识别底部黑色「一键收取」，绝不触碰右侧解锁付费或顶部等级购买。",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Pass_GoRewardsTab": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Pass_GoRewardsTab": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        }
+    },
+    "preset": [
+        {
+            "name": "DailyFull",
+            "label": "全套日常",
+            "description": "启动游戏 → 历练清体力 → 邮件 → 活动签到 → 城市地产 → 城中漫游 → 侦探行令 → 返回大世界。",
+            "pretask": [
+                {
+                    "name": "LaunchGamePC",
+                    "enabled": true,
+                    "option": {
+                        "LaunchMode": "ViaLauncher",
+                        "AutoMonthlyCard": "Yes"
+                    }
+                }
+            ],
+            "task": [
+                {
+                    "name": "ClaimStamina",
+                    "enabled": true,
+                    "option": {
+                        "StaminaTarget": "AutoUnlocked",
+                        "StaminaBudget": "Max240",
+                        "StaminaPreferDouble": "Yes",
+                        "StaminaAutoCombat": "Yes"
+                    }
+                },
+                {
+                    "name": "ClaimMail",
+                    "enabled": true,
+                    "option": {
+                        "ReturnToWorldAfterMail": "No"
+                    }
+                },
+                {
+                    "name": "ClaimEvents",
+                    "enabled": true,
+                    "option": {
+                        "Event14Day": "Yes",
+                        "EventOpeningSignin": "Yes"
+                    }
+                },
+                {
+                    "name": "ClaimEstate",
+                    "enabled": true,
+                    "option": {
+                        "EstateNormalIncome": "Yes",
+                        "EstateAssistDispatch": "No",
+                        "EstateStagePlan": "No"
+                    }
+                },
+                {
+                    "name": "ClaimTodo",
+                    "enabled": true
+                },
+                {
+                    "name": "ClaimPass",
+                    "enabled": true,
+                    "option": {
+                        "PassChronicles": "Yes",
+                        "PassFreeRewards": "Yes"
+                    }
+                },
+                {
+                    "name": "ReturnMainWorld",
+                    "enabled": true
+                },
+                {
+                    "name": "CloseGame",
+                    "enabled": false
+                }
+            ]
+        },
+        {
+            "name": "QuickDaily",
+            "label": "快速收菜",
+            "description": "跳过历练清体力与活动签到，仅快速收取邮件、城市地产、城中漫游与侦探行令后返回大世界。",
+            "pretask": [
+                {
+                    "name": "LaunchGamePC",
+                    "enabled": true,
+                    "option": {
+                        "LaunchMode": "ViaLauncher",
+                        "AutoMonthlyCard": "Yes"
+                    }
+                }
+            ],
+            "task": [
+                {
+                    "name": "ClaimMail",
+                    "enabled": true,
+                    "option": {
+                        "ReturnToWorldAfterMail": "No"
+                    }
+                },
+                {
+                    "name": "ClaimEstate",
+                    "enabled": true,
+                    "option": {
+                        "EstateNormalIncome": "Yes",
+                        "EstateAssistDispatch": "No",
+                        "EstateStagePlan": "No"
+                    }
+                },
+                {
+                    "name": "ClaimTodo",
+                    "enabled": true
+                },
+                {
+                    "name": "ClaimPass",
+                    "enabled": true,
+                    "option": {
+                        "PassChronicles": "Yes",
+                        "PassFreeRewards": "Yes"
+                    }
+                },
+                {
+                    "name": "ReturnMainWorld",
+                    "enabled": true
+                }
+            ]
+        },
+        {
+            "name": "UnattendedDaily",
+            "label": "全自动托管",
+            "description": "通过官方启动器拉起游戏，自动清体力与完成全部日常后优雅关闭游戏（适合定时挂机）。",
+            "pretask": [
+                {
+                    "name": "LaunchGamePC",
+                    "enabled": true,
+                    "option": {
+                        "LaunchMode": "ViaLauncher",
+                        "AutoMonthlyCard": "Yes"
+                    }
+                }
+            ],
+            "task": [
+                {
+                    "name": "ClaimStamina",
+                    "enabled": true,
+                    "option": {
+                        "StaminaTarget": "AutoUnlocked",
+                        "StaminaBudget": "Max240",
+                        "StaminaPreferDouble": "Yes",
+                        "StaminaAutoCombat": "Yes"
+                    }
+                },
+                {
+                    "name": "ClaimMail",
+                    "enabled": true,
+                    "option": {
+                        "ReturnToWorldAfterMail": "No"
+                    }
+                },
+                {
+                    "name": "ClaimEvents",
+                    "enabled": true,
+                    "option": {
+                        "Event14Day": "Yes",
+                        "EventOpeningSignin": "Yes"
+                    }
+                },
+                {
+                    "name": "ClaimEstate",
+                    "enabled": true,
+                    "option": {
+                        "EstateNormalIncome": "Yes",
+                        "EstateAssistDispatch": "No",
+                        "EstateStagePlan": "No"
+                    }
+                },
+                {
+                    "name": "ClaimTodo",
+                    "enabled": true
+                },
+                {
+                    "name": "ClaimPass",
+                    "enabled": true,
+                    "option": {
+                        "PassChronicles": "Yes",
+                        "PassFreeRewards": "Yes"
+                    }
+                },
+                {
+                    "name": "CloseGame",
+                    "enabled": true
+                }
+            ]
+        }
+    ]
+}
