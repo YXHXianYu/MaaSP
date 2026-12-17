@@ -1,0 +1,90 @@
+# MaaSP
+
+基于 **[MaaFramework](https://github.com/MaaXYZ/MaaFramework)**（Project Interface V2 + Python `AgentServer`）开发的《白银之城》（*Silver Palace*）PC 端日常自动化助手，开箱适配 **[MXU](https://github.com/MaaXYZ/MXU)** 桌面界面。
+
+> [!CAUTION]
+> **免责与风险提示**：本项目为开源学习与个人辅助工具，与《白银之城》官方无任何关联。使用任何第三方自动化工具均可能违反游戏用户协议或触发账号风控，请自行评估并承担全部使用风险。
+
+---
+
+## 实机运行展示
+
+### 1. MXU 全套日常运行成功结果
+> 实机通过 MXU 完整执行「冷启动拉起游戏 → 历练清体力 → 领取邮件 → 活动签到 → 城市地产 → 城中漫游 → 侦探行令 → 返回大世界」，连续 2 遍 100% 全绿通过（`on_error` 为 0）。
+
+![MXU 全套日常全部运行成功](docs/images/mxu-success.png)
+
+### 2. MXU 主界面与「历练清体力」任务配置
+
+![MXU 主界面配置](docs/images/mxu-config.png)
+
+### 3. 历练清体力实机流程（自动战斗 · 追踪白色奖励信标 · 双倍结算）
+
+| 自动战斗清怪（`10/10`） | 追踪白色信标并交互 `F 领取奖励` | 双倍奖励结算（`消耗 60 精力`） |
+| :---: | :---: | :---: |
+| ![历练自动战斗](docs/images/stamina-combat.png) | ![追踪奖励信标](docs/images/stamina-reward.png) | ![历练双倍结算](docs/images/stamina-settlement.png) |
+
+---
+
+## 功能清单与实测状态
+
+| 模块 | 任务入口 | 说明 | 当前状态 |
+| :--- | :--- | :--- | :---: |
+| 🚀 启动游戏 (PC) | `LaunchGamePC` (pretask) | WMI 独立拉起官方启动器或客户端，自动过更新重启、标题页与小月卡；支持冷启动 / 托盘唤起 / 已在大世界 | ✅ 已实机验证 |
+| ⚔️ 历练清体力 | `SP_ClaimStamina` | 覆盖 `F2 → 历练 → 日常筹备` 三大基础资源本（**资金筹集 / 实战锻炼 / 动机分析**）；自动检测解锁传送点、选最高已解锁难度、自动战斗、追踪奖励信标（含越障脱困）、支持 `x2` 双倍与「再来一次」循环；精力 `< 30` 或传送点未解锁自动安全跳过 | ✅ 已满体力实机验证 |
+| 📬 领取邮件 | `SP_ClaimMail` | 进入邮箱点击「领取全部」并清理弹窗 | ✅ 已实机验证 |
+| 🎉 活动签到 | `SP_ClaimEvents` | 检查「十四日推演」与「开幕签到」，严格跳过「明日可领 / 待签到」 | ✅ 已实机验证 |
+| 🏛️ 城市地产（普通收益） | `SP_ClaimEstate` | 仅领取左上角当前可领取收益，不触碰购买 / 升级按钮 | ✅ 已实机验证 |
+| 🏛️ 地产协助派遣 / 阶段计划 | `SP_Estate_AssistDispatch_Entry` 等 | OCR 优先版骨架，默认关闭，面向高进度账号按需开启 | 🧪 待实机校准 |
+| 📋 城中漫游（待办事项） | `SP_ClaimTodo` | `F2 → 城中漫游` 领取已完成活跃任务与 20/40/60/80/100 档位奖励 | ✅ 已实机验证 |
+| 🎖️ 侦探行令 | `SP_ClaimPass` | 一键收取纪事经验 + 领取行录免费档（严禁触碰付费解锁 / 买等级） | ✅ 已实机验证 |
+| 🏠 返回大世界 | `SP_EnsureMainWorld` | 清理残留弹窗并安全回退至大世界主界面 | ✅ 已实机验证 |
+| ❌ 关闭游戏 (PC) | `SP_CloseGame` | 通过 ESC 主菜单电源按钮优雅退出游戏（默认关闭，定时托管可开启） | ✅ 已实机验证 |
+
+---
+
+## 安全红线设计
+
+- **只消耗自然精力**：绝不点击体力栏 `+` 按钮、绝不购买体力、绝不使用精力恢复药剂或消耗品；若意外弹出补充/购买弹窗，立即取消并安全退出。
+- **绝不触碰付费与抽卡**：侦探行令仅操作底部黑色「一键收取」；城市地产绝不购买或升级地产。
+- **防卡死与自动脱困**：副本传送点未解锁（仅显示「追踪」无「快速移动」）立即回退或切换至下一个已解锁资源本，绝不死循环；战后寻路遇栏杆/花坛阻挡自动触发跳跃与侧移绕行脱困；所有键鼠输入均有 `finally` 释放保护。
+
+---
+
+## MXU 快速上手
+
+### 环境要求
+- Windows 10 / 11（64 位），以**管理员权限**运行 MXU（与游戏客户端权限保持一致）。
+- 《白银之城》简体中文 PC 客户端，建议 **16:9 分辨率**（实机测试：`2048×1152` / `1920×1080`）与默认键位。
+- Python 3.12 + 虚拟环境 `.venv`（安装 `maafw`、`opencv-python-headless`、`pillow`、`numpy`），并在 `assets/resource/model/ocr/` 放置 MaaFramework 官方 `ppocr_v6-small` OCR 模型。
+
+### 运行步骤
+1. 将最新配置与资源同步至本地 `mxu/` 目录：
+   ```powershell
+   pwsh -NoProfile -ExecutionPolicy Bypass -File tools/sync_mxu.ps1
+   ```
+2. 以管理员权限运行 `mxu/mxu.exe`。
+3. 右侧控制器选择 **「电脑端 · 前台（稳定推荐）」**（支持冷启动与历练自动战斗）。
+4. 在顶部预设选择 **「全套日常」**（或「快速收菜」/「全自动托管」），按需调整目标副本与精力上限，点击 **「开始任务」** 即可。
+
+### 开发与校验命令
+```powershell
+# Schema 校验（interface.json 与全部 pipeline）
+.\.venv\Scripts\python.exe tools/validate_schema.py --schema-dir deps/tools
+
+# 资源包加载校验
+.\.venv\Scripts\python.exe tools/check_resource.py assets/resource
+```
+
+---
+
+## 鸣谢与参考
+
+- [MaaFramework](https://github.com/MaaXYZ/MaaFramework) — 强大的跨平台图像识别与自动化核心框架
+- [MXU](https://github.com/MaaXYZ/MXU) — 现代化的 MaaFramework 桌面前端
+- [MaaEnd](https://github.com/MaaEnd/MaaEnd) — 参考其 Project Interface V2、`pretask` 启动架构与校验工程实践
+- `ok-sp` — 仅作洁净室（clean-room）游戏交互流程与防呆思路参考，本仓库所有代码与素材均为自主编写与本机采集
+
+## 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源。
