@@ -1,0 +1,418 @@
+"""
+MaaSP PreTask: Launch Silver Palace (PC) and enter the Main World before MXU runs daily tasks.
+
+Invoked by MXU (PI v2.7+ pretask protocol):
+  CWD = directory containing interface.json (e.g. mxu/)
+  Last CLI argument (optional) = compact JSON string of selected option values.
+
+Handles all 4 initial states reliably:
+  1. Cold start (neither launcher nor game running)
+  2. Launcher already running (visible, minimized, or hidden in system tray)
+  3. Game already running on shader compile / hot-update restart / title screen / monthly card
+  4. Game already in Main World or ESC menu
+"""
+
+from __future__ import annotations
+
+import ctypes
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from maa.controller import Win32Controller
+from maa.define import MaaWin32InputMethodEnum, MaaWin32ScreencapMethodEnum
+from maa.resource import Resource
+from maa.tasker import Tasker
+from maa.toolkit import Toolkit
+
+
+DEFAULT_LAUNCHER = r"D:\Games\SilverPalaceLauncherCN\1.2.8.2416\SilverPalaceLauncherCN.exe"
+DEFAULT_CLIENT = r"D:\Games\SilverPalaceLauncherCN\Silver Palace\SilverPalaceClient.exe"
+
+LAUNCHER_SETTLE_SEC = 4.0
+GAME_SETTLE_SEC = 4.0
+LAUNCHER_TIMEOUT_SEC = 45
+GAME_TIMEOUT_SEC = 120
+
+
+class RECT(ctypes.Structure):
+    _fields_ = [
+        ("left", ctypes.c_long),
+        ("top", ctypes.c_long),
+        ("right", ctypes.c_long),
+        ("bottom", ctypes.c_long),
+    ]
+
+
+def log(msg: str) -> None:
+    print(f"[MaaSP-PreTask] {msg}", flush=True)
+
+
+def parse_options(argv: list[str]) -> dict[str, Any]:
+    for arg in reversed(argv[1:]):
+        s = arg.strip()
+        if s.startswith("{") and s.endswith("}"):
+            try:
+                return json.loads(s)
+            except json.JSONDecodeError:
+                pass
+    return {}
+
+
+def get_client_size(hwnd: int) -> tuple[int, int]:
+    r = RECT()
+    ctypes.windll.user32.GetClientRect(hwnd, ctypes.byref(r))
+    return (r.right - r.left, r.bottom - r.top)
+
+
+def is_visible(hwnd: int) -> bool:
+    return bool(ctypes.windll.user32.IsWindowVisible(hwnd))
+
+
+def get_window_pid(hwnd: int) -> int:
+    pid = ctypes.c_ulong(0)
+    ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return int(pid.value)
+
+
+def find_game_window() -> int | None:
+    for w in Toolkit.find_desktop_windows():
+        cls = w.class_name or ""
+        title = w.window_name or ""
+        if cls == "UnrealWindow" and "SilverPalace" in title:
+            cw, ch = get_client_size(w.hwnd)
+            if is_visible(w.hwnd) and cw >= 300 and ch >= 200:
+                return w.hwnd
+    return None
+
+
+def find_launcher_window(require_visible: bool = False) -> int | None:
+    for w in Toolkit.find_desktop_windows():
+        cls = w.class_name or ""
+        title = w.window_name or ""
+        if cls.startswith("Qt") and title.strip() == "白银之城":
+            if require_visible:
+                cw, ch = get_client_size(w.hwnd)
+                if not (is_visible(w.hwnd) and cw >= 400 and ch >= 300):
+                    continue
+            return w.hwnd
+    return None
+
+
+def restore_window(hwnd: int) -> None:
+    user32 = ctypes.windll.user32
+    SW_RESTORE = 9
+    SW_SHOW = 5
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, SW_RESTORE)
+    elif not user32.IsWindowVisible(hwnd):
+        user32.ShowWindow(hwnd, SW_SHOW)
+    user32.SetForegroundWindow(hwnd)
+
+
+def spawn_detached(exe: Path) -> None:
+    """
+    Launch an executable fully detached from our process tree / Windows Job Object
+    so the launcher and game survive after pretask_launch.py exits (even under strict Job Objects).
+    """
+    exe_str = str(exe)
+    cwd_str = str(exe.parent)
+
+    # Method 1: WMI Win32_Process.Create (spawns under WmiPrvSE, 100% outside caller's Job Object)
+    try:
+        ps_exe = exe_str.replace("'", "''")
+        ps_cwd = cwd_str.replace("'", "''")
+        cmd = (
+            f"$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create "
+            f"-Arguments @{{ CommandLine = '\"{ps_exe}\"'; CurrentDirectory = '{ps_cwd}' }}; "
+            f"if ($r.ReturnValue -ne 0) {{ exit $r.ReturnValue }}"
+        )
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", cmd],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        if r.returncode == 0:
+            log(f"已通过 WMI Win32_Process 独立拉起: {exe.name}")
+            return
+        log(f"WMI 拉起返回非零 ({r.returncode}): {r.stderr.strip()}")
+    except Exception as e:
+        log(f"WMI 拉起失败 ({e})，尝试回退方案...")
+
+    DETACHED_PROCESS = 0x00000008
+    CREATE_NEW_PROCESS_GROUP = 0x00000200
+    CREATE_BREAKAWAY_FROM_JOB = 0x01000000
+
+    try:
+        subprocess.Popen(
+            [exe_str],
+            cwd=cwd_str,
+            creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB,
+            close_fds=True,
+        )
+        log(f"已通过独立作业脱离方式拉起: {exe.name}")
+        return
+    except OSError:
+        pass
+
+    ret = ctypes.windll.shell32.ShellExecuteW(None, "open", exe_str, None, cwd_str, 1)
+    if ret <= 32:
+        raise RuntimeError(f"ShellExecuteW failed with code {ret} for {exe_str}")
+    log(f"已通过 ShellExecuteW 拉起: {exe.name}")
+
+
+def auto_find_exe(kind: str) -> Path | None:
+    candidates: list[Path] = []
+    if kind == "launcher":
+        candidates.append(Path(DEFAULT_LAUNCHER))
+        for drive in ("C:", "D:", "E:", "F:"):
+            base = Path(f"{drive}\\Games\\SilverPalaceLauncherCN")
+            if base.exists():
+                candidates.extend(sorted(base.rglob("SilverPalaceLauncherCN.exe"), reverse=True))
+    else:
+        candidates.append(Path(DEFAULT_CLIENT))
+        for drive in ("C:", "D:", "E:", "F:"):
+            p = Path(f"{drive}\\Games\\SilverPalaceLauncherCN\\Silver Palace\\SilverPalaceClient.exe")
+            if p.exists():
+                candidates.append(p)
+    for c in candidates:
+        if c.is_file():
+            return c
+    return None
+
+
+def click_start_in_launcher(launcher_hwnd: int, resource_dir: Path) -> bool:
+    restore_window(launcher_hwnd)
+    time.sleep(1.5)
+
+    ctrl = Win32Controller(
+        hWnd=launcher_hwnd,
+        screencap_method=MaaWin32ScreencapMethodEnum.FramePool,
+        mouse_method=MaaWin32InputMethodEnum.Seize,
+        keyboard_method=MaaWin32InputMethodEnum.Seize,
+    )
+    if not ctrl.post_connection().wait().succeeded:
+        log("无法连接启动器窗口")
+        return False
+
+    res = Resource()
+    if not res.post_bundle(resource_dir).wait().succeeded:
+        log(f"加载资源包失败: {resource_dir}")
+        return False
+
+    tasker = Tasker()
+    tasker.bind(res, ctrl)
+    if not tasker.inited:
+        log("Tasker 初始化失败")
+        return False
+
+    log("正在识别启动器中的「开始游戏」或「更新」按钮...")
+    detail = tasker.post_task(
+        "PreTask_LauncherFlow",
+        {
+            "PreTask_LauncherFlow": {
+                "recognition": "DirectHit",
+                "action": "DoNothing",
+                "timeout": 30000,
+                "next": [
+                    "PreTask_ClickStart",
+                    "[JumpBack]PreTask_DismissLauncherError",
+                ],
+            },
+            "PreTask_ClickStart": {
+                "recognition": "OCR",
+                "roi": [880, 500, 380, 160],
+                "expected": "开始游戏",
+                "action": "Click",
+                "post_delay": 2500,
+            },
+            "PreTask_DismissLauncherError": {
+                "recognition": "OCR",
+                "roi": [420, 320, 440, 220],
+                "expected": "确认|确定|重试",
+                "action": "Click",
+                "post_delay": 2000,
+                "max_hit": 2,
+            },
+        },
+    ).wait().get()
+
+    hit = bool(detail and any(n.name == "PreTask_ClickStart" and n.completed for n in detail.nodes))
+    if hit:
+        log("已点击启动器「开始游戏」")
+        return True
+
+    log("OCR 未匹配到「开始游戏」，尝试回退坐标点击 (1090, 577)")
+    return bool(ctrl.post_click(1090, 577).wait().succeeded)
+
+
+def wait_for_game_window(timeout_sec: int = GAME_TIMEOUT_SEC, exclude_pid: int = 0) -> int | None:
+    log(f"等待《白银之城》游戏窗口启动（最长 {timeout_sec} 秒）...")
+    deadline = time.time() + timeout_sec
+    while time.time() < deadline:
+        hwnd = find_game_window()
+        if hwnd:
+            pid = get_window_pid(hwnd)
+            if exclude_pid and pid == exclude_pid:
+                time.sleep(1.5)
+                continue
+            log(f"检测到游戏主窗口 HWND={hex(hwnd)} (PID={pid})，等待渲染初始化 {GAME_SETTLE_SEC:.0f}s...")
+            time.sleep(GAME_SETTLE_SEC)
+            return hwnd
+        time.sleep(1.5)
+    return None
+
+
+def enter_main_world(game_hwnd: int, resource_dir: Path, auto_monthly_card: bool = True) -> bool:
+    for attempt in range(2):
+        log(f"正在处理登录标题页 / 着色器编译并进入大世界 (attempt {attempt + 1})...")
+        restore_window(game_hwnd)
+        time.sleep(0.8)
+
+        ctrl = Win32Controller(
+            hWnd=game_hwnd,
+            screencap_method=MaaWin32ScreencapMethodEnum.FramePool,
+            mouse_method=MaaWin32InputMethodEnum.PostMessageWithCursorPos,
+            keyboard_method=MaaWin32InputMethodEnum.PostMessageWithCursorPos,
+        )
+        if not ctrl.post_connection().wait().succeeded:
+            log("连接游戏主窗口失败")
+            return False
+
+        res = Resource()
+        if not res.post_bundle(resource_dir).wait().succeeded:
+            log(f"加载资源包失败: {resource_dir}")
+            return False
+
+        tasker = Tasker()
+        tasker.bind(res, ctrl)
+        if not tasker.inited:
+            log("Tasker 初始化失败")
+            return False
+
+        override: dict[str, Any] = {
+            "SP_StartGame": {
+                "timeout": 150000,
+                "next": [
+                    "SP_InMainWorld_Check",
+                    "SP_InEscMenu_Check",
+                    "SP_StartGame_HotUpdateRestart",
+                    "[JumpBack]SP_StartGame_ClickMonthlyCard",
+                    "[JumpBack]SP_StartGame_DismissOverlay",
+                    "[JumpBack]SP_StartGame_ClickToStart",
+                    "[JumpBack]SP_StartGame_TitleIdleWake",
+                    "[JumpBack]SP_StartGame_WaitLoading",
+                ],
+            },
+            "SP_StartGame_HotUpdateRestart": {
+                "recognition": "OCR",
+                "roi": [380, 260, 520, 260],
+                "expected": "重新启动游戏|更新已完成",
+                "action": "DoNothing",
+                "next": ["SP_StartGame_HotUpdateConfirm"],
+            },
+            "SP_StartGame_HotUpdateConfirm": {
+                "recognition": "OCR",
+                "roi": [460, 380, 360, 180],
+                "expected": "确认|确定",
+                "action": "Click",
+                "post_delay": 3000,
+            },
+            "SP_StartGame_ClickMonthlyCard": {
+                "enabled": auto_monthly_card,
+            },
+        }
+        job = tasker.post_task("SP_StartGame", override).wait()
+        detail = job.get()
+        if detail and any(n.name == "SP_StartGame_HotUpdateConfirm" and n.completed for n in detail.nodes):
+            old_pid = get_window_pid(game_hwnd)
+            log(f"检测到热更重启确认，等待旧进程 (PID={old_pid}) 退出并重新绑定新窗口...")
+            new_hwnd = wait_for_game_window(90, exclude_pid=old_pid)
+            if not new_hwnd:
+                log("热更重启后未能找到新游戏窗口")
+                return False
+            game_hwnd = new_hwnd
+            continue
+
+        if job.succeeded:
+            log("已成功进入游戏大世界 / 主菜单，交由 MXU 执行日常任务！")
+            return True
+
+        log("等待进入大世界超时（如停留在账号登录或验证码页请手动完成）")
+        return False
+    return False
+
+
+def main() -> int:
+    cwd = Path.cwd()
+    resource_dir = cwd / "resource"
+    if not resource_dir.exists():
+        resource_dir = cwd / "assets" / "resource"
+
+    Toolkit.init_option(cwd)
+
+    opts = parse_options(sys.argv)
+    log(f"收到启动选项: {json.dumps(opts, ensure_ascii=False)}")
+
+    auto_monthly = str(opts.get("AutoMonthlyCard", "Yes")).lower() in ("yes", "y", "true", "1")
+    game_hwnd = find_game_window()
+
+    if not game_hwnd:
+        mode = str(opts.get("LaunchMode", "ViaLauncher"))
+        if mode == "DirectClient":
+            client_opt = opts.get("ClientPath", {})
+            raw_path = client_opt.get("client_exe", "") if isinstance(client_opt, dict) else str(client_opt or "")
+            exe = Path(raw_path.strip().strip('"')) if raw_path.strip() else auto_find_exe("client")
+            if not exe or not exe.is_file():
+                log(f"未找到游戏客户端可执行文件: {raw_path or DEFAULT_CLIENT}")
+                return 1
+            log(f"直接启动游戏客户端: {exe}")
+            spawn_detached(exe)
+            game_hwnd = wait_for_game_window(GAME_TIMEOUT_SEC)
+        else:
+            launcher_hwnd = find_launcher_window(require_visible=True)
+            if not launcher_hwnd:
+                # May be not running OR hidden in system tray -> spawn launcher exe to launch/unhide it
+                launcher_opt = opts.get("LauncherPath", {})
+                raw_path = launcher_opt.get("launcher_exe", "") if isinstance(launcher_opt, dict) else str(launcher_opt or "")
+                exe = Path(raw_path.strip().strip('"')) if raw_path.strip() else auto_find_exe("launcher")
+                if not exe or not exe.is_file():
+                    log(f"未找到官方启动器: {raw_path or DEFAULT_LAUNCHER}")
+                    return 1
+                log(f"正在拉起或唤出官方启动器: {exe}")
+                spawn_detached(exe)
+                deadline = time.time() + LAUNCHER_TIMEOUT_SEC
+                while time.time() < deadline:
+                    launcher_hwnd = find_launcher_window(require_visible=True)
+                    if launcher_hwnd:
+                        break
+                    time.sleep(1.0)
+                if not launcher_hwnd:
+                    log("等待官方启动器可见窗口超时")
+                    return 1
+                log(f"官方启动器已出现 (HWND={hex(launcher_hwnd)})，等待界面稳定 {LAUNCHER_SETTLE_SEC:.0f}s...")
+                time.sleep(LAUNCHER_SETTLE_SEC)
+            else:
+                log(f"检测到官方启动器已运行 (HWND={hex(launcher_hwnd)})")
+
+            if not click_start_in_launcher(launcher_hwnd, resource_dir):
+                log("点击启动器「开始游戏」失败")
+                return 1
+            game_hwnd = wait_for_game_window(GAME_TIMEOUT_SEC)
+
+        if not game_hwnd:
+            log("等待游戏窗口启动超时")
+            return 1
+    else:
+        log(f"检测到《白银之城》已在运行 (HWND={hex(game_hwnd)})")
+
+    return 0 if enter_main_world(game_hwnd, resource_dir, auto_monthly) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
