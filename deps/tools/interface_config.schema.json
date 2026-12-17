@@ -1,0 +1,265 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "definitions": {
+        "welcome": {
+            "oneOf": [
+                {
+                    "type": "string"
+                },
+                {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            ]
+        }
+    },
+    "properties": {
+        "controller": {
+            "title": "激活的控制器",
+            "type": "object",
+            "properties": {
+                "name": {
+                    "title": "控制器名",
+                    "type": "string"
+                },
+                "type": {
+                    "title": "控制器类型",
+                    "type": "string",
+                    "enum": [
+                        "Adb",
+                        "Win32",
+                        "PlayCover",
+                        "MacOS",
+                        "Linux",
+                        "Browser",
+                        "IOS",
+                        "HarmonyOS",
+                        "Gamepad",
+                        "Custom",
+                        "Win32ChildSession"
+                    ]
+                }
+            }
+        },
+        "adb": {
+            "title": "ADB配置",
+            "type": "object",
+            "properties": {
+                "adb_path": {
+                    "title": "ADB路径参数",
+                    "type": "string"
+                },
+                "address": {
+                    "title": "ADB连接参数",
+                    "type": "string"
+                },
+                "config": {
+                    "title": "额外配置参数",
+                    "type": "object"
+                }
+            }
+        },
+        "win32": {
+            "title": "Win32配置",
+            "type": "object"
+        },
+        "playcover": {
+            "title": "PlayCover配置",
+            "type": "object",
+            "properties": {
+                "address": {
+                    "title": "服务地址",
+                    "type": "string"
+                },
+                "uuid": {
+                    "title": "Bundle Identifier",
+                    "type": "string"
+                }
+            }
+        },
+        "linux": {
+            "title": "Linux配置",
+            "type": "object",
+            "properties": {
+                "wlr_socket_path": {
+                    "title": "Wayland Socket 路径",
+                    "type": "string"
+                },
+                "weston_socket_path": {
+                    "title": "Weston Wayland Socket 路径",
+                    "type": "string"
+                },
+                "uinput_screen_width": {
+                    "title": "UInput 屏幕宽度（像素）",
+                    "type": "integer"
+                },
+                "uinput_screen_height": {
+                    "title": "UInput 屏幕高度（像素）",
+                    "type": "integer"
+                },
+                "eis_socket_path": {
+                    "title": "EIS socket 路径",
+                    "type": "string"
+                }
+            }
+        },
+        "browser": {
+            "title": "浏览器控制器配置",
+            "oneOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "connection": { "const": "Attach", "default": "Attach" },
+                        "input": { "type": "string", "enum": ["Mouse", "Touch"], "default": "Mouse" },
+                        "target_id": { "type": "string", "minLength": 1 },
+                        "user_data_dir": { "type": "string" }
+                    },
+                    "additionalProperties": false,
+                    "required": ["target_id"]
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "connection": { "const": "Launch" },
+                        "input": { "type": "string", "enum": ["Mouse", "Touch"], "default": "Mouse" },
+                        "user_data_dir": { "type": "string" },
+                        "executable": { "type": "string", "minLength": 1 },
+                        "url": { "type": "string", "pattern": "^https?://[^/\\s]+" },
+                        "headless": { "type": "boolean", "default": false },
+                        "width": { "type": "integer", "minimum": 1, "maximum": 16384 },
+                        "height": { "type": "integer", "minimum": 1, "maximum": 16384 }
+                    },
+                    "additionalProperties": false,
+                    "required": ["connection", "url"],
+                    "dependencies": { "width": ["height"], "height": ["width"] }
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "connection": { "const": "Endpoint" },
+                        "input": { "type": "string", "enum": ["Mouse", "Touch"], "default": "Mouse" },
+                        "target_id": { "type": "string", "minLength": 1 },
+                        "endpoint": {
+                            "type": "string",
+                            "pattern": "^(http://[^/@?#\\s]+(/(json/version)?)?|ws://[^/@?#\\s]+/devtools/browser(/[^#\\s]+)?)$"
+                        }
+                    },
+                    "additionalProperties": false,
+                    "required": ["connection", "endpoint", "target_id"]
+                }
+            ]
+        },
+        "ios": {
+            "type": "object",
+            "title": "iOS配置",
+            "properties": {
+                "udid": {
+                    "type": "string"
+                },
+                "connection": {
+                    "type": "string",
+                    "enum": ["Auto", "USB", "WiFi"]
+                },
+                "screencap": {
+                    "type": "string"
+                },
+                "config": {
+                    "type": "object",
+                    "title": "iOS额外配置",
+                    "properties": {
+                        "server_port": { "type": "integer", "minimum": 0, "maximum": 65535 },
+                        "wifi_address": { "type": "string" },
+                        "wifi_port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+                        "shared_control": { "type": "boolean" },
+                        "max_bitrate": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
+                        "max_fps": { "type": "integer", "minimum": 0, "maximum": 240 },
+                        "hardware_decode": { "type": "boolean" }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "harmonyos": {
+            "type": "object",
+            "title": "已选择的 HarmonyOS 设备",
+            "properties": {
+                "hdc_path": {
+                    "type": "string",
+                    "title": "HDC 可执行文件路径",
+                    "minLength": 1
+                },
+                "hdc_serial": {
+                    "type": "string",
+                    "title": "HDC 设备序列号",
+                    "minLength": 1
+                }
+            },
+            "required": ["hdc_path", "hdc_serial"],
+            "additionalProperties": false
+        },
+        "resource": {
+            "title": "激活的资源",
+            "type": "string"
+        },
+        "task": {
+            "title": "激活的任务",
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "title": "任务名",
+                        "type": "string"
+                    },
+                    "option": {
+                        "title": "任务选项",
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "title": "选项名",
+                                    "type": "string"
+                                },
+                                "value": {
+                                    "title": "选项值",
+                                    "type": "string"
+                                }
+                            },
+                            "required": ["name", "value"]
+                        }
+                    }
+                },
+                "required": ["name"]
+            }
+        },
+        "last_welcome": {
+            "title": "上次显示的公告声明",
+            "oneOf": [
+                {
+                    "type": "null"
+                },
+                {
+                    "$ref": "#/definitions/welcome"
+                }
+            ]
+        },
+        "last_resolved_welcome": {
+            "title": "上次显示的公告内容",
+            "oneOf": [
+                {
+                    "type": "null"
+                },
+                {
+                    "$ref": "#/definitions/welcome"
+                }
+            ]
+        }
+    },
+    "required": ["controller", "resource", "task"]
+}
