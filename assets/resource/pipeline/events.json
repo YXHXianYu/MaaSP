@@ -1,0 +1,125 @@
+{
+    "SP_ClaimEvents": {
+        "desc": "进入城中大事，检查十四日推演与开幕签到可领奖励",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Starting": "开始检查「城中大事」活动签到"
+        },
+        "next": [
+            "SP_ClaimEvents_Loop"
+        ]
+    },
+    "SP_ClaimEvents_Loop": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "SP_Events_EnterFromMenu",
+            "[JumpBack]SP_EscMenu_Page2_Back",
+            "[JumpBack]SP_EscMenu_FromMainWorld",
+            "[JumpBack]SP_StartGame_ClickMonthlyCard",
+            "[JumpBack]SP_StartGame_ClickToStart",
+            "[JumpBack]SP_StartGame_TitleIdleWake",
+            "[JumpBack]SP_Overlay_Dismiss",
+            "[JumpBack]SP_EscMenu_PressEscFallback"
+        ]
+    },
+    "SP_Events_EnterFromMenu": {
+        "recognition": "OCR",
+        "roi": [200, 260, 160, 90],
+        "expected": "城中大事",
+        "action": "Click",
+        "post_delay": 2000,
+        "next": [
+            "SP_Events_PageReady"
+        ]
+    },
+    "SP_Events_PageReady": {
+        "recognition": "OCR",
+        "roi": [40, 15, 160, 55],
+        "expected": "城中大事",
+        "action": "DoNothing",
+        "timeout": 5000,
+        "next": [
+            "SP_Events_Tab14Day",
+            "SP_Events_TabOpening",
+            "SP_Events_Exit"
+        ]
+    },
+    "SP_Events_Tab14Day": {
+        "recognition": "OCR",
+        "roi": [30, 80, 210, 580],
+        "expected": "十四.推演|十四日|十四目",
+        "action": "Click",
+        "post_delay": 1200,
+        "focus": {
+            "Node.Action.Succeeded": "检查「十四日推演」签到"
+        },
+        "next": [
+            "[JumpBack]SP_Events_Claim14Day",
+            "SP_Events_TabOpening",
+            "SP_Events_Exit"
+        ]
+    },
+    "SP_Events_Claim14Day": {
+        "desc": "仅匹配可领取/立即签到/点击领取，绝不误点明日可领或待签到",
+        "recognition": "OCR",
+        "roi": [620, 200, 620, 440],
+        "expected": "^(可领取|领取|立即签到|点击领取)$",
+        "action": "Click",
+        "post_delay": 1500,
+        "max_hit": 2,
+        "focus": {
+            "Node.Action.Succeeded": "已领取「十四日推演」奖励"
+        },
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_NoOp"
+        ]
+    },
+    "SP_Events_TabOpening": {
+        "recognition": "OCR",
+        "roi": [30, 80, 210, 580],
+        "expected": "开幕签到",
+        "action": "Click",
+        "post_delay": 1200,
+        "focus": {
+            "Node.Action.Succeeded": "检查「开幕签到」"
+        },
+        "next": [
+            "[JumpBack]SP_Events_ClaimOpening",
+            "SP_Events_Exit"
+        ]
+    },
+    "SP_Events_ClaimOpening": {
+        "recognition": "OCR",
+        "roi": [340, 340, 900, 330],
+        "expected": "^(可领取|领取|立即签到|点击领取)$",
+        "action": "Click",
+        "post_delay": 1500,
+        "max_hit": 2,
+        "focus": {
+            "Node.Action.Succeeded": "已领取「开幕签到」奖励"
+        },
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_NoOp"
+        ]
+    },
+    "SP_Events_Exit": {
+        "recognition": "DirectHit",
+        "action": "ClickKey",
+        "key": 27,
+        "post_delay": 1400,
+        "next": [
+            "SP_Events_Done"
+        ]
+    },
+    "SP_Events_Done": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "活动签到检查完成"
+        }
+    }
+}

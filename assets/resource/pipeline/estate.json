@@ -1,0 +1,172 @@
+{
+    "SP_ClaimEstate": {
+        "desc": "进入城市地产，领取普通收益（可选开启协助派遣/阶段计划骨架，默认关闭待实机校准）",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Starting": "开始检查「城市地产」收益"
+        },
+        "next": [
+            "SP_ClaimEstate_Loop"
+        ]
+    },
+    "SP_ClaimEstate_Loop": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "SP_Estate_EnterFromMenu",
+            "[JumpBack]SP_EscMenu_Page2_Back",
+            "[JumpBack]SP_EscMenu_FromMainWorld",
+            "[JumpBack]SP_StartGame_ClickMonthlyCard",
+            "[JumpBack]SP_StartGame_ClickToStart",
+            "[JumpBack]SP_StartGame_TitleIdleWake",
+            "[JumpBack]SP_Overlay_Dismiss",
+            "[JumpBack]SP_EscMenu_PressEscFallback"
+        ]
+    },
+    "SP_Estate_EnterFromMenu": {
+        "recognition": "OCR",
+        "roi": [860, 345, 90, 80],
+        "expected": "地产",
+        "action": "Click",
+        "post_delay": 3500,
+        "next": [
+            "SP_Estate_PageReady",
+            "[JumpBack]SP_Estate_DismissTutorialConfirm"
+        ]
+    },
+    "SP_Estate_DismissTutorialConfirm": {
+        "recognition": "OCR",
+        "roi": [540, 560, 200, 90],
+        "expected": "确定",
+        "action": "Click",
+        "post_delay": 1500
+    },
+    "SP_Estate_PageReady": {
+        "recognition": "OCR",
+        "roi": [45, 18, 160, 55],
+        "expected": "城市地产",
+        "action": "DoNothing",
+        "timeout": 8000,
+        "next": [
+            "SP_Estate_ClickNormalIncome",
+            "SP_Estate_AssistDispatch_Entry",
+            "SP_Estate_StagePlan_Entry",
+            "SP_Estate_Exit"
+        ]
+    },
+    "SP_Estate_ClickNormalIncome": {
+        "desc": "点击左上角当前可领取收益区域，不触碰里程碑/购买按钮",
+        "recognition": "OCR",
+        "roi": [160, 55, 160, 45],
+        "expected": "当前可领取",
+        "action": "Click",
+        "target": [135, 95, 40, 20],
+        "post_delay": 1500,
+        "focus": {
+            "Node.Action.Succeeded": "已点击领取城市地产普通收益"
+        },
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_Estate_AssistDispatch_Entry",
+            "SP_Estate_StagePlan_Entry",
+            "SP_Estate_Exit"
+        ]
+    },
+    "SP_Estate_AssistDispatch_Entry": {
+        "desc": "【待实机校准】城市地产协助一键派遣骨架（默认关闭）",
+        "enabled": false,
+        "recognition": "OCR",
+        "roi": [1170, 80, 100, 90],
+        "expected": "\\d+/\\d+",
+        "action": "Click",
+        "post_delay": 1800,
+        "focus": {
+            "Node.Action.Succeeded": "打开城市地产协助派遣"
+        },
+        "next": [
+            "[JumpBack]SP_Estate_Assist_OneClick",
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_Estate_Assist_Back"
+        ]
+    },
+    "SP_Estate_Assist_OneClick": {
+        "recognition": "OCR",
+        "roi": [780, 560, 420, 140],
+        "expected": "一键协助|一键领取|再次协助",
+        "action": "Click",
+        "post_delay": 1500,
+        "max_hit": 2,
+        "focus": {
+            "Node.Action.Succeeded": "已点击地产协助一键操作"
+        },
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_NoOp"
+        ]
+    },
+    "SP_Estate_Assist_Back": {
+        "recognition": "DirectHit",
+        "action": "ClickKey",
+        "key": 27,
+        "post_delay": 1400,
+        "next": [
+            "SP_Estate_StagePlan_Entry",
+            "SP_Estate_Exit"
+        ]
+    },
+    "SP_Estate_StagePlan_Entry": {
+        "desc": "【待实机校准】城市地产阶段计划领奖骨架（默认关闭）",
+        "enabled": false,
+        "recognition": "OCR",
+        "roi": [560, 20, 160, 100],
+        "expected": "计划阶段",
+        "action": "Click",
+        "post_delay": 1600,
+        "focus": {
+            "Node.Action.Succeeded": "检查城市地产「计划阶段」"
+        },
+        "next": [
+            "[JumpBack]SP_Estate_StagePlan_Claim",
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_Estate_StagePlan_Back"
+        ]
+    },
+    "SP_Estate_StagePlan_Claim": {
+        "recognition": "OCR",
+        "roi": [780, 540, 420, 140],
+        "expected": "一键领取|领取奖励|领取",
+        "action": "Click",
+        "post_delay": 1400,
+        "max_hit": 2,
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_NoOp"
+        ]
+    },
+    "SP_Estate_StagePlan_Back": {
+        "recognition": "DirectHit",
+        "action": "ClickKey",
+        "key": 27,
+        "post_delay": 1400,
+        "next": [
+            "SP_Estate_Exit"
+        ]
+    },
+    "SP_Estate_Exit": {
+        "recognition": "DirectHit",
+        "action": "ClickKey",
+        "key": 27,
+        "post_delay": 2000,
+        "next": [
+            "SP_Estate_Done"
+        ]
+    },
+    "SP_Estate_Done": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "城市地产检查完成"
+        }
+    }
+}

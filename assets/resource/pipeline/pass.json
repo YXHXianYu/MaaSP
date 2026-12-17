@@ -1,0 +1,192 @@
+{
+    "SP_ClaimPass": {
+        "desc": "侦探行令：先领纪事（当日/本周/本期）经验，再领行录免费档位奖励；严格避开付费/买等级按钮",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Starting": "开始检查「侦探行令」"
+        },
+        "next": [
+            "SP_ClaimPass_Loop"
+        ]
+    },
+    "SP_ClaimPass_Loop": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "SP_Pass_EnterFromMenu",
+            "[JumpBack]SP_EscMenu_Page2_Back",
+            "[JumpBack]SP_EscMenu_FromMainWorld",
+            "[JumpBack]SP_StartGame_ClickMonthlyCard",
+            "[JumpBack]SP_StartGame_ClickToStart",
+            "[JumpBack]SP_StartGame_TitleIdleWake",
+            "[JumpBack]SP_Overlay_Dismiss",
+            "[JumpBack]SP_EscMenu_PressEscFallback"
+        ]
+    },
+    "SP_Pass_EnterFromMenu": {
+        "recognition": "OCR",
+        "roi": [925, 265, 110, 80],
+        "expected": "侦探行令",
+        "action": "Click",
+        "post_delay": 3500,
+        "next": [
+            "SP_Pass_PageReady"
+        ]
+    },
+    "SP_Pass_PageReady": {
+        "recognition": "OCR",
+        "roi": [50, 15, 150, 55],
+        "expected": "侦探行令",
+        "action": "DoNothing",
+        "timeout": 8000,
+        "next": [
+            "SP_Pass_GoChroniclesTab",
+            "SP_Pass_GoRewardsTab",
+            "SP_Pass_Exit"
+        ]
+    },
+    "SP_Pass_GoChroniclesTab": {
+        "desc": "切换到顶部第2个页签：纪事 (592, 42)",
+        "recognition": "DirectHit",
+        "action": "Click",
+        "target": [584, 34, 16, 16],
+        "post_delay": 1200,
+        "next": [
+            "SP_Pass_ChroniclesReady"
+        ]
+    },
+    "SP_Pass_ChroniclesReady": {
+        "recognition": "OCR",
+        "roi": [50, 35, 120, 45],
+        "expected": "纪事",
+        "action": "DoNothing",
+        "timeout": 4000,
+        "next": [
+            "[JumpBack]SP_Pass_ClickClaimAllSafe",
+            "SP_Pass_Weekly_Tab"
+        ]
+    },
+    "SP_Pass_ClickClaimAllSafe": {
+        "desc": "仅在底部黑色一键收取按钮 ROI 内点击，绝不触碰右侧解锁付费或顶部等级购买按钮",
+        "recognition": "OCR",
+        "roi": [820, 625, 220, 65],
+        "expected": "一键收取",
+        "action": "Click",
+        "post_delay": 1400,
+        "max_hit": 2,
+        "focus": {
+            "Node.Action.Succeeded": "已一键收取当日纪事经验"
+        },
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_NoOp"
+        ]
+    },
+    "SP_Pass_Weekly_Tab": {
+        "recognition": "OCR",
+        "roi": [30, 320, 240, 140],
+        "expected": "本周纪事",
+        "action": "Click",
+        "post_delay": 1000,
+        "next": [
+            "[JumpBack]SP_Pass_ClickClaimAllSafe_Weekly",
+            "SP_Pass_Season_Tab"
+        ]
+    },
+    "SP_Pass_ClickClaimAllSafe_Weekly": {
+        "recognition": "OCR",
+        "roi": [820, 625, 220, 65],
+        "expected": "一键收取",
+        "action": "Click",
+        "post_delay": 1400,
+        "max_hit": 2,
+        "focus": {
+            "Node.Action.Succeeded": "已一键收取本周纪事经验"
+        },
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_NoOp"
+        ]
+    },
+    "SP_Pass_Season_Tab": {
+        "recognition": "OCR",
+        "roi": [30, 390, 240, 140],
+        "expected": "本期纪事",
+        "action": "Click",
+        "post_delay": 1000,
+        "next": [
+            "[JumpBack]SP_Pass_ClickClaimAllSafe_Season",
+            "SP_Pass_GoRewardsTab",
+            "SP_Pass_Exit"
+        ]
+    },
+    "SP_Pass_ClickClaimAllSafe_Season": {
+        "recognition": "OCR",
+        "roi": [820, 625, 220, 65],
+        "expected": "一键收取",
+        "action": "Click",
+        "post_delay": 1400,
+        "max_hit": 2,
+        "focus": {
+            "Node.Action.Succeeded": "已一键收取本期纪事经验"
+        },
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_NoOp"
+        ]
+    },
+    "SP_Pass_GoRewardsTab": {
+        "desc": "切回顶部第1个页签：行录 (531, 42)",
+        "recognition": "DirectHit",
+        "action": "Click",
+        "target": [523, 34, 16, 16],
+        "post_delay": 1200,
+        "next": [
+            "SP_Pass_RewardsReady"
+        ]
+    },
+    "SP_Pass_RewardsReady": {
+        "recognition": "OCR",
+        "roi": [50, 35, 120, 45],
+        "expected": "行录",
+        "action": "DoNothing",
+        "timeout": 4000,
+        "next": [
+            "[JumpBack]SP_Pass_ClickClaimAllSafe_Rewards",
+            "SP_Pass_Exit"
+        ]
+    },
+    "SP_Pass_ClickClaimAllSafe_Rewards": {
+        "desc": "仅在黑色一键收取按钮 ROI 内点击领取免费档位奖励",
+        "recognition": "OCR",
+        "roi": [820, 625, 220, 65],
+        "expected": "一键收取",
+        "action": "Click",
+        "post_delay": 1600,
+        "max_hit": 2,
+        "focus": {
+            "Node.Action.Succeeded": "已一键领取行录免费档位奖励"
+        },
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_NoOp"
+        ]
+    },
+    "SP_Pass_Exit": {
+        "recognition": "DirectHit",
+        "action": "ClickKey",
+        "key": 27,
+        "post_delay": 1600,
+        "next": [
+            "SP_Pass_Done"
+        ]
+    },
+    "SP_Pass_Done": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "侦探行令检查完成"
+        }
+    }
+}

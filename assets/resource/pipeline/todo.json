@@ -1,0 +1,143 @@
+{
+    "SP_ClaimTodo": {
+        "desc": "通过 F2 打开待办事项「城中漫游」，领取已完成活跃任务与档位奖励",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Starting": "开始检查「城中漫游」日常活跃"
+        },
+        "next": [
+            "SP_ClaimTodo_Loop"
+        ]
+    },
+    "SP_ClaimTodo_Loop": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "SP_Todo_RoamReady",
+            "[JumpBack]SP_Todo_SwitchToRoamTab",
+            "[JumpBack]SP_Todo_PressF2FromWorld",
+            "[JumpBack]SP_StartGame_ClickMonthlyCard",
+            "[JumpBack]SP_StartGame_ClickToStart",
+            "[JumpBack]SP_StartGame_TitleIdleWake",
+            "[JumpBack]SP_Overlay_Dismiss",
+            "[JumpBack]SP_EscMenu_PressEscFallback"
+        ]
+    },
+    "SP_Todo_PressF2FromWorld": {
+        "recognition": "OCR",
+        "roi": [1120, 665, 155, 45],
+        "expected": "功能轮盘",
+        "action": "ClickKey",
+        "key": 113,
+        "post_delay": 2000
+    },
+    "SP_Todo_SwitchToRoamTab": {
+        "recognition": "OCR",
+        "roi": [170, 135, 160, 45],
+        "expected": "城中漫游",
+        "action": "Click",
+        "post_delay": 1200
+    },
+    "SP_Todo_RoamReady": {
+        "recognition": "OCR",
+        "roi": [55, 35, 130, 35],
+        "expected": "城中漫游",
+        "action": "DoNothing",
+        "next": [
+            "[JumpBack]SP_Todo_ClaimTaskRow",
+            "SP_Todo_ClaimMilestones",
+            "SP_Todo_Exit"
+        ]
+    },
+    "SP_Todo_ClaimTaskRow": {
+        "desc": "仅点击右侧任务栏中的「领取」，绝不点击「前往」",
+        "recognition": "OCR",
+        "roi": [960, 195, 135, 390],
+        "expected": "^领取$",
+        "action": "Click",
+        "post_delay": 900,
+        "max_hit": 10,
+        "focus": {
+            "Node.Action.Succeeded": "已领取「城中漫游」活跃任务"
+        },
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_NoOp"
+        ]
+    },
+    "SP_Todo_ClaimMilestones": {
+        "desc": "尝试领取左侧 20/40/60/80/100 活跃度档位奖励（已领档位点击无副作用）",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "SP_Todo_Milestone_20"
+        ]
+    },
+    "SP_Todo_Milestone_20": {
+        "recognition": "DirectHit",
+        "action": "Click",
+        "target": [212, 450, 16, 16],
+        "post_delay": 700,
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_Todo_Milestone_40"
+        ]
+    },
+    "SP_Todo_Milestone_40": {
+        "recognition": "DirectHit",
+        "action": "Click",
+        "target": [212, 392, 16, 16],
+        "post_delay": 700,
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_Todo_Milestone_60"
+        ]
+    },
+    "SP_Todo_Milestone_60": {
+        "recognition": "DirectHit",
+        "action": "Click",
+        "target": [212, 334, 16, 16],
+        "post_delay": 700,
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_Todo_Milestone_80"
+        ]
+    },
+    "SP_Todo_Milestone_80": {
+        "recognition": "DirectHit",
+        "action": "Click",
+        "target": [212, 276, 16, 16],
+        "post_delay": 700,
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_Todo_Milestone_100"
+        ]
+    },
+    "SP_Todo_Milestone_100": {
+        "recognition": "DirectHit",
+        "action": "Click",
+        "target": [212, 218, 16, 16],
+        "post_delay": 800,
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_Todo_Exit"
+        ]
+    },
+    "SP_Todo_Exit": {
+        "recognition": "DirectHit",
+        "action": "ClickKey",
+        "key": 27,
+        "post_delay": 1400,
+        "next": [
+            "SP_Todo_Done"
+        ]
+    },
+    "SP_Todo_Done": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "城中漫游日常活跃检查完成"
+        }
+    }
+}

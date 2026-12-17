@@ -1,0 +1,81 @@
+{
+    "SP_ClaimMail": {
+        "desc": "领取邮箱全部附件并返回",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Starting": "开始检查邮箱附件"
+        },
+        "next": [
+            "SP_ClaimMail_Loop"
+        ]
+    },
+    "SP_ClaimMail_Loop": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "SP_Mail_EnterFromMenu",
+            "[JumpBack]SP_EscMenu_Page2_Back",
+            "[JumpBack]SP_EscMenu_FromMainWorld",
+            "[JumpBack]SP_StartGame_ClickMonthlyCard",
+            "[JumpBack]SP_StartGame_ClickToStart",
+            "[JumpBack]SP_StartGame_TitleIdleWake",
+            "[JumpBack]SP_Overlay_Dismiss",
+            "[JumpBack]SP_EscMenu_PressEscFallback"
+        ]
+    },
+    "SP_Mail_EnterFromMenu": {
+        "desc": "在 ESC 主菜单点击顶部邮件信封图标 (943, 216)",
+        "recognition": "OCR",
+        "roi": [240, 295, 110, 45],
+        "expected": "城中大事",
+        "action": "Click",
+        "target": [934, 206, 20, 20],
+        "post_delay": 1800,
+        "next": [
+            "SP_Mail_PageReady"
+        ]
+    },
+    "SP_Mail_PageReady": {
+        "recognition": "OCR",
+        "roi": [45, 18, 120, 50],
+        "expected": "邮件",
+        "action": "DoNothing",
+        "timeout": 5000,
+        "next": [
+            "SP_Mail_ClickClaimAll",
+            "SP_Mail_Exit"
+        ]
+    },
+    "SP_Mail_ClickClaimAll": {
+        "desc": "点击左下角领取全部",
+        "recognition": "OCR",
+        "roi": [160, 620, 190, 65],
+        "expected": "领取全部",
+        "action": "Click",
+        "post_delay": 1500,
+        "focus": {
+            "Node.Action.Succeeded": "已尝试一键领取全部邮件"
+        },
+        "next": [
+            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_Mail_Exit"
+        ]
+    },
+    "SP_Mail_Exit": {
+        "recognition": "DirectHit",
+        "action": "ClickKey",
+        "key": 27,
+        "post_delay": 1400,
+        "next": [
+            "SP_Mail_Done"
+        ]
+    },
+    "SP_Mail_Done": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "邮件检查完成"
+        }
+    }
+}

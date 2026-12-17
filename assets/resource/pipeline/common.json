@@ -1,0 +1,344 @@
+{
+    "SP_LaunchGame": {
+        "desc": "启动或连接《白银之城》PC 客户端并进入大世界",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.PipelineNode.Starting": "开始检查《白银之城》游戏窗口状态"
+        },
+        "next": [
+            "SP_Launch_TryBindExisting",
+            "SP_Launch_TryLauncher",
+            "SP_Launch_TryDirectClient",
+            "SP_StartGame"
+        ]
+    },
+    "SP_Launch_TryBindExisting": {
+        "desc": "若游戏主窗口已在运行，直接绑定并进入登录流程",
+        "recognition": "DirectHit",
+        "action": "BindTarget",
+        "win32": {
+            "method": "Window",
+            "class_regex": "^UnrealWindow$",
+            "window_regex": "^SilverPalace\\s*$"
+        },
+        "bind_timeout": 1500,
+        "focus": {
+            "Node.Action.Succeeded": "已连接到运行中的《白银之城》客户端"
+        },
+        "next": [
+            "SP_StartGame"
+        ],
+        "on_error": [
+            "SP_Launch_TryLauncher",
+            "SP_Launch_TryDirectClient"
+        ]
+    },
+    "SP_Launch_TryLauncher": {
+        "desc": "通过官方启动器拉起游戏（由 LaunchMode 选项控制开关）",
+        "enabled": false,
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "SP_Launch_BindLauncherExisting",
+            "SP_Launch_StartLauncher"
+        ]
+    },
+    "SP_Launch_BindLauncherExisting": {
+        "recognition": "DirectHit",
+        "action": "BindTarget",
+        "win32": {
+            "method": "Window",
+            "class_regex": "^Qt.*QWindow.*$",
+            "window_regex": "^白银之城$"
+        },
+        "bind_timeout": 1500,
+        "next": [
+            "SP_Launch_ClickStartInLauncher"
+        ],
+        "on_error": [
+            "SP_Launch_StartLauncher"
+        ]
+    },
+    "SP_Launch_StartLauncher": {
+        "recognition": "DirectHit",
+        "action": "StartApp",
+        "package": "D:\\Games\\SilverPalaceLauncherCN\\1.2.8.2416\\SilverPalaceLauncherCN.exe",
+        "post_delay": 3000,
+        "focus": {
+            "Node.Action.Starting": "正在启动《白银之城》官方启动器..."
+        },
+        "next": [
+            "SP_Launch_WaitLauncherWindow"
+        ]
+    },
+    "SP_Launch_WaitLauncherWindow": {
+        "recognition": "DirectHit",
+        "action": "BindTarget",
+        "win32": {
+            "method": "Window",
+            "class_regex": "^Qt.*QWindow.*$",
+            "window_regex": "^白银之城$"
+        },
+        "bind_timeout": 20000,
+        "next": [
+            "SP_Launch_ClickStartInLauncher"
+        ]
+    },
+    "SP_Launch_ClickStartInLauncher": {
+        "recognition": "OCR",
+        "roi": [920, 520, 320, 120],
+        "expected": "开始游戏",
+        "action": "Click",
+        "post_delay": 5000,
+        "focus": {
+            "Node.Action.Succeeded": "已在启动器点击「开始游戏」，等待游戏窗口启动..."
+        },
+        "next": [
+            "SP_Launch_WaitGameWindow"
+        ]
+    },
+    "SP_Launch_TryDirectClient": {
+        "desc": "直接启动游戏本体客户端（由 LaunchMode 选项控制开关）",
+        "enabled": false,
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "SP_Launch_StartClient"
+        ]
+    },
+    "SP_Launch_StartClient": {
+        "recognition": "DirectHit",
+        "action": "StartApp",
+        "package": "D:\\Games\\SilverPalaceLauncherCN\\Silver Palace\\SilverPalaceClient.exe",
+        "post_delay": 5000,
+        "focus": {
+            "Node.Action.Starting": "正在直接启动《白银之城》客户端..."
+        },
+        "next": [
+            "SP_Launch_WaitGameWindow"
+        ]
+    },
+    "SP_Launch_WaitGameWindow": {
+        "recognition": "DirectHit",
+        "action": "BindTarget",
+        "win32": {
+            "method": "Window",
+            "class_regex": "^UnrealWindow$",
+            "window_regex": "^SilverPalace\\s*$"
+        },
+        "bind_timeout": 60000,
+        "post_delay": 2000,
+        "focus": {
+            "Node.Action.Succeeded": "已绑定游戏主窗口，准备进入大世界"
+        },
+        "next": [
+            "SP_StartGame"
+        ]
+    },
+    "SP_StartGame": {
+        "desc": "从标题页进入大世界（已在主世界或主菜单时直接跳过）",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "SP_InMainWorld_Check",
+            "SP_InEscMenu_Check",
+            "[JumpBack]SP_StartGame_ClickMonthlyCard",
+            "[JumpBack]SP_StartGame_DismissOverlay",
+            "[JumpBack]SP_StartGame_ClickToStart",
+            "[JumpBack]SP_StartGame_TitleIdleWake",
+            "[JumpBack]SP_StartGame_WaitLoading"
+        ]
+    },
+    "SP_InMainWorld_Check": {
+        "recognition": "OCR",
+        "roi": [1120, 665, 155, 45],
+        "expected": "功能轮盘",
+        "action": "DoNothing",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "已处于大世界主界面"
+        },
+        "next": [
+            "SP_StartGame_Done"
+        ]
+    },
+    "SP_InEscMenu_Check": {
+        "recognition": "OCR",
+        "roi": [980, 420, 130, 50],
+        "expected": "脱离卡死",
+        "action": "DoNothing",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "已处于游戏主菜单"
+        },
+        "next": [
+            "SP_StartGame_Done"
+        ]
+    },
+    "SP_StartGame_ClickToStart": {
+        "recognition": "OCR",
+        "roi": [420, 460, 440, 100],
+        "expected": "CLICK",
+        "action": "Click",
+        "post_delay": 3500,
+        "focus": {
+            "Node.Action.Succeeded": "点击 CLICK TO START，正在进入游戏..."
+        }
+    },
+    "SP_StartGame_TitleIdleWake": {
+        "recognition": "OCR",
+        "roi": [1190, 630, 80, 55],
+        "expected": "退出",
+        "action": "Click",
+        "target": [640, 440, 40, 40],
+        "post_delay": 1500
+    },
+    "SP_StartGame_ClickMonthlyCard": {
+        "recognition": "OCR",
+        "roi": [460, 540, 360, 140],
+        "expected": "点击领取",
+        "action": "Click",
+        "post_delay": 1500,
+        "focus": {
+            "Node.Action.Succeeded": "已点击领取小月卡奖励"
+        }
+    },
+    "SP_StartGame_DismissOverlay": {
+        "recognition": "OCR",
+        "roi": [420, 300, 440, 380],
+        "expected": "点击空白|点击任意处",
+        "action": "Click",
+        "target": [640, 660, 40, 20],
+        "post_delay": 1200
+    },
+    "SP_StartGame_WaitLoading": {
+        "recognition": "OCR",
+        "roi": [350, 560, 580, 120],
+        "expected": "编译着色器|加载|登录",
+        "action": "DoNothing",
+        "post_delay": 2500,
+        "focus": {
+            "Node.PipelineNode.Succeeded": "正在等待着色器编译或资源加载..."
+        }
+    },
+    "SP_StartGame_Done": {
+        "recognition": "DirectHit",
+        "action": "DoNothing"
+    },
+    "SP_NoOp": {
+        "desc": "空操作回退节点，用于可选弹窗关闭后的立即返回",
+        "recognition": "DirectHit",
+        "action": "DoNothing"
+    },
+    "SP_EnsureMainWorld": {
+        "desc": "确保回到大世界主界面（识别右下角功能轮盘）",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "SP_MainWorld_Reached",
+            "[JumpBack]SP_Overlay_Dismiss",
+            "[JumpBack]SP_PressEsc_Step"
+        ]
+    },
+    "SP_MainWorld_Reached": {
+        "recognition": "OCR",
+        "roi": [1120, 665, 155, 45],
+        "expected": "功能轮盘",
+        "action": "DoNothing",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "已返回大世界主界面"
+        }
+    },
+    "SP_Overlay_Dismiss": {
+        "recognition": "OCR",
+        "roi": [360, 220, 560, 460],
+        "expected": "点击空白|点击任意处|获得奖励|获得以下",
+        "action": "Click",
+        "target": [640, 660, 40, 20],
+        "post_delay": 1000
+    },
+    "SP_PressEsc_Step": {
+        "recognition": "DirectHit",
+        "action": "ClickKey",
+        "key": 27,
+        "post_delay": 1400,
+        "max_hit": 8
+    },
+    "SP_OpenEscMenu": {
+        "desc": "确保位于 ESC 主菜单第一页（可见城中大事）",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "next": [
+            "SP_EscMenu_Page1_Ready",
+            "[JumpBack]SP_EscMenu_Page2_Back",
+            "[JumpBack]SP_EscMenu_FromMainWorld",
+            "[JumpBack]SP_Overlay_Dismiss",
+            "[JumpBack]SP_EscMenu_PressEscFallback"
+        ]
+    },
+    "SP_EscMenu_Page1_Ready": {
+        "recognition": "OCR",
+        "roi": [240, 295, 110, 45],
+        "expected": "城中大事",
+        "action": "DoNothing"
+    },
+    "SP_EscMenu_Page2_Back": {
+        "recognition": "OCR",
+        "roi": [170, 290, 120, 50],
+        "expected": "侦探联盟",
+        "action": "Click",
+        "target": [154, 336, 20, 20],
+        "post_delay": 1000
+    },
+    "SP_EscMenu_FromMainWorld": {
+        "recognition": "OCR",
+        "roi": [1120, 665, 155, 45],
+        "expected": "功能轮盘",
+        "action": "ClickKey",
+        "key": 27,
+        "post_delay": 1400
+    },
+    "SP_EscMenu_PressEscFallback": {
+        "recognition": "DirectHit",
+        "action": "ClickKey",
+        "key": 27,
+        "post_delay": 1400,
+        "max_hit": 6
+    },
+    "SP_CloseGame": {
+        "desc": "通过 ESC 主菜单右上角电源图标优雅退出游戏",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.PipelineNode.Starting": "准备优雅退出《白银之城》客户端..."
+        },
+        "next": [
+            "SP_CloseGame_ClickPowerIcon",
+            "[JumpBack]SP_EscMenu_Page2_Back",
+            "[JumpBack]SP_EscMenu_FromMainWorld",
+            "[JumpBack]SP_Overlay_Dismiss",
+            "[JumpBack]SP_EscMenu_PressEscFallback"
+        ]
+    },
+    "SP_CloseGame_ClickPowerIcon": {
+        "desc": "在 ESC 主菜单点击右上角电源图标 (1091, 216)",
+        "recognition": "OCR",
+        "roi": [980, 420, 130, 50],
+        "expected": "脱离卡死",
+        "action": "Click",
+        "target": [1082, 206, 18, 18],
+        "post_delay": 1200,
+        "next": [
+            "SP_CloseGame_ConfirmExit"
+        ]
+    },
+    "SP_CloseGame_ConfirmExit": {
+        "recognition": "OCR",
+        "roi": [580, 380, 380, 200],
+        "expected": "确认|确定|退出",
+        "action": "Click",
+        "post_delay": 2000,
+        "focus": {
+            "Node.Action.Succeeded": "已确认退出游戏"
+        }
+    }
+}
