@@ -304,41 +304,30 @@
         "post_delay": 1400,
         "max_hit": 6
     },
+    "SP_CloseGame_Cfg": {
+        "desc": "关闭游戏选项配置节点（由 interface.json CloseGameCloseLauncher 覆写）",
+        "attach": {
+            "close_launcher": false
+        }
+    },
     "SP_CloseGame": {
-        "desc": "通过 ESC 主菜单右上角电源图标优雅退出游戏",
+        "desc": "通过 Agent 向游戏窗口发送 WM_CLOSE 并校验进程退出（解决 ESC 电源键仅退回登录页的问题）",
         "recognition": "DirectHit",
         "action": "DoNothing",
         "focus": {
-            "Node.PipelineNode.Starting": "准备优雅退出《白银之城》客户端..."
+            "Node.Action.Starting": "准备关闭《白银之城》客户端..."
         },
         "next": [
-            "SP_CloseGame_ClickPowerIcon",
-            "[JumpBack]SP_EscMenu_Page2_Back",
-            "[JumpBack]SP_EscMenu_FromMainWorld",
-            "[JumpBack]SP_Overlay_Dismiss",
-            "[JumpBack]SP_EscMenu_PressEscFallback"
+            "SP_CloseGame_Run"
         ]
     },
-    "SP_CloseGame_ClickPowerIcon": {
-        "desc": "在 ESC 主菜单点击右上角电源图标 (1091, 216)",
-        "recognition": "OCR",
-        "roi": [980, 420, 130, 50],
-        "expected": "脱离卡死",
-        "action": "Click",
-        "target": [1082, 206, 18, 18],
-        "post_delay": 1200,
-        "next": [
-            "SP_CloseGame_ConfirmExit"
-        ]
-    },
-    "SP_CloseGame_ConfirmExit": {
-        "recognition": "OCR",
-        "roi": [580, 380, 380, 200],
-        "expected": "确认|确定|退出",
-        "action": "Click",
-        "post_delay": 2000,
+    "SP_CloseGame_Run": {
+        "recognition": "DirectHit",
+        "action": "Custom",
+        "custom_action": "SP_CloseGamePC",
         "focus": {
-            "Node.Action.Succeeded": "已确认退出游戏"
-        }
+            "Node.Action.Succeeded": "已关闭《白银之城》客户端"
+        },
+        "next": []
     }
 }

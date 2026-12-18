@@ -9,6 +9,7 @@ if _AGENT_DIR not in sys.path:
 
 from maa.agent.agent_server import AgentServer
 
+import sp_close  # noqa: F401 - registers SP_CloseGamePC custom action
 import sp_stamina  # noqa: F401 - registers SP_StaminaDailyPrep custom action
 
 
