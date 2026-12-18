@@ -1,14 +1,20 @@
 {
     "SP_ClaimStamina": {
-        "desc": "历练清体力入口：进入 F2 -> 历练 -> 日常筹备（三大基础资源本），只消耗自然精力，不足 30 点安全跳过",
+        "desc": "历练清体力入口：进入 F2 -> 历练（日常筹备 / 手法积累 / 潜质探索），只消耗自然精力，不足 30 点安全跳过",
         "recognition": "DirectHit",
         "action": "DoNothing",
         "focus": {
-            "Node.Action.Starting": "开始执行「历练清体力（日常筹备）」"
+            "Node.Action.Starting": "开始执行「历练清体力」"
         },
         "next": [
             "SP_Stamina_RunDailyPrep"
         ]
+    },
+    "SP_Stamina_CfgCategory": {
+        "desc": "历练分类配置节点（由 interface.json StaminaCategory 选项覆写）",
+        "attach": {
+            "category": "daily_prep"
+        }
     },
     "SP_Stamina_CfgTarget": {
         "desc": "目标副本配置节点（由 interface.json StaminaTarget 选项覆写）",

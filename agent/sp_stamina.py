@@ -1,9 +1,11 @@
 """MaaSP Stamina Clearing Agent (Clean-room MaaFramework CustomAction).
 
-Covers F2 -> 待办事项 -> 历练 -> 日常筹备 (3 basic resource dungeons, 30 stamina/run):
-  - 资金筹集 (money / 盎司)
-  - 实战锻炼 (combat_exp / 角色阅历)
-  - 动机分析 (weapon_exp / 装备动机)
+Covers F2 -> 待办事项 -> 历练 across 3 major 30-stamina categories (16 dungeons):
+  1. 日常筹备 (daily_prep): 资金筹集 / 实战锻炼 / 动机分析
+  2. 手法积累 (skill_mat, 角色技能/手法钻研材料):
+     英雄的道路 / 护卫的刚韧 / 凶手的执意 / 亡者的谕示 / 救星的援手 / 证人的裁决
+  3. 潜质探索 (ascension_mat, 角色潜质突破材料):
+     燃烧实验 / 凝结实验 / 电激实验 / 重力实验 / 辐射实验 / 纯化实验 / 腐化实验
 
 Safety red lines (strictly enforced):
   1. Natural stamina ONLY. Never click the stamina '+' button (x >= 1110, y <= 65),
@@ -11,8 +13,8 @@ Safety red lines (strictly enforced):
   2. When natural stamina < 30, skip cleanly and return to Main World with success=True
      so subsequent daily tasks continue unaffected.
   3. Locked waypoints (map shows only '追踪' without '快速移动') are detected immediately
-     and either fall back to the next unlocked Daily Prep dungeon (in auto mode) or skip
-     cleanly without infinite loops.
+     and either fall back to the next unlocked dungeon (in auto mode) or skip cleanly
+     without infinite loops.
   4. All movement/combat keys & mouse buttons are guaranteed released in finally blocks.
 """
 
@@ -135,20 +137,52 @@ def _focus_game_window() -> bool:
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
-class DailyPrepDungeon:
+class TrainingCategory:
     key: str
+    sidebar_label: str
+    fallback_pos: tuple[int, int]  # 1280x720 fallback click on left sidebar
+    anchor_keyword: str            # unique card text confirming this tab is active
+
+
+@dataclass(frozen=True)
+class TrainingDungeon:
+    key: str
+    category: str
     name: str
     card_regex: str
     fallback_go_pos: tuple[int, int]  # 1280x720 fallback for the card's 「前往」 button
+    needs_scroll: bool = False        # true for Row 3 cards (e.g. 腐化实验)
 
 
-DAILY_PREP_DUNGEONS: dict[str, DailyPrepDungeon] = {
-    "combat_exp": DailyPrepDungeon("combat_exp", "实战锻炼", r"实战锻炼", (575, 305)),
-    "weapon_exp": DailyPrepDungeon("weapon_exp", "动机分析", r"动机分析", (830, 305)),
-    "money": DailyPrepDungeon("money", "资金筹集", r"资金筹集", (1080, 305)),
+TRAINING_CATEGORIES: dict[str, TrainingCategory] = {
+    "daily_prep": TrainingCategory("daily_prep", "日常筹备", (240, 285), "动机分析"),
+    "ascension_mat": TrainingCategory("ascension_mat", "潜质探索", (240, 350), "燃烧实验"),
+    "skill_mat": TrainingCategory("skill_mat", "手法积累", (240, 412), "英雄的道路"),
 }
 
-# Default priority order when target == "auto" (balanced across the 3 basic resources)
+TRAINING_DUNGEONS: dict[str, TrainingDungeon] = {
+    # 日常筹备 (3)
+    "combat_exp": TrainingDungeon("combat_exp", "daily_prep", "实战锻炼", r"实战锻炼", (580, 306)),
+    "weapon_exp": TrainingDungeon("weapon_exp", "daily_prep", "动机分析", r"动机分析", (834, 306)),
+    "money": TrainingDungeon("money", "daily_prep", "资金筹集", r"资金筹集", (1086, 306)),
+    # 手法积累 - 角色技能材料 (6)
+    "skill_hero": TrainingDungeon("skill_hero", "skill_mat", "英雄的道路", r"英雄的道路|钻研材料-英雄", (580, 306)),
+    "skill_guard": TrainingDungeon("skill_guard", "skill_mat", "护卫的刚韧", r"护卫的刚韧|钻研材料-护卫", (834, 306)),
+    "skill_killer": TrainingDungeon("skill_killer", "skill_mat", "凶手的执意", r"凶手的执意|钻研材料-凶手", (1086, 306)),
+    "skill_dead": TrainingDungeon("skill_dead", "skill_mat", "亡者的谕示", r"亡者的谕示|钻研材料-亡者", (580, 442)),
+    "skill_savior": TrainingDungeon("skill_savior", "skill_mat", "救星的援手", r"救星的援手|钻研材料-救星", (834, 442)),
+    "skill_witness": TrainingDungeon("skill_witness", "skill_mat", "证人的裁决", r"证人的裁决|钻研材料-证人", (1086, 442)),
+    # 潜质探索 - 角色突破材料 (7)
+    "asc_burn": TrainingDungeon("asc_burn", "ascension_mat", "燃烧实验", r"燃烧实验|突破材料-燃烧", (580, 306)),
+    "asc_freeze": TrainingDungeon("asc_freeze", "ascension_mat", "凝结实验", r"凝结实验|突破材料-凝结", (834, 306)),
+    "asc_shock": TrainingDungeon("asc_shock", "ascension_mat", "电激实验", r"电激实验|突破材料-电激", (1086, 306)),
+    "asc_gravity": TrainingDungeon("asc_gravity", "ascension_mat", "重力实验", r"重力实验|突破材料-重力", (580, 442)),
+    "asc_radiation": TrainingDungeon("asc_radiation", "ascension_mat", "辐射实验", r"辐射实验|突破材料-辐射", (834, 442)),
+    "asc_purify": TrainingDungeon("asc_purify", "ascension_mat", "纯化实验", r"纯化实验|突破材料-纯化", (1086, 442)),
+    "asc_corrupt": TrainingDungeon("asc_corrupt", "ascension_mat", "腐化实验", r"腐化实验|突破材料-腐化", (580, 515), needs_scroll=True),
+}
+
+# Default priority order when target == "auto" inside daily_prep
 AUTO_PRIORITY_ORDER: list[str] = ["money", "combat_exp", "weapon_exp"]
 
 FORBIDDEN_REFILL_KEYWORDS = (
@@ -340,8 +374,9 @@ class _GameSession:
         items = self.ocr()
         return self.is_main_world(items)
 
-    def open_daily_prep(self) -> Optional[tuple[int, int]]:
-        """Navigate to F2 -> 待办事项 -> 历练 -> 日常筹备 and return (cur, cap) stamina."""
+    def open_training_category(self, category_key: str) -> Optional[tuple[int, int]]:
+        """Navigate to F2 -> 待办事项 -> 历练 -> <category> and return (cur, cap) stamina."""
+        cat = TRAINING_CATEGORIES.get(category_key, TRAINING_CATEGORIES["daily_prep"])
         if not self.ensure_main_world():
             _log("Unable to confirm Main World before opening F2.")
             return None
@@ -376,64 +411,84 @@ class _GameSession:
         items = self.ocr()
         stamina = self.parse_stamina(items)
 
-        # Click left sidebar 「日常筹备」 and verify card 「动机分析」 is visible
-        for _ in range(3):
+        # Click left sidebar category (日常筹备 / 潜质探索 / 手法积累) & verify its anchor card
+        for _ in range(4):
             if self.stopping:
                 return stamina
             items = self.ocr()
             if stamina is None:
                 stamina = self.parse_stamina(items)
-            if any("动机分析" in t for t, _, _ in items):
+            if any(cat.anchor_keyword in t for t, _, _ in items):
                 return stamina
-            prep_btn = [b for t, b, _ in items if "日常筹备" in t and b[0] < 360]
-            if prep_btn:
-                self.click_box(prep_btn[0], post_delay=1.0)
+            cat_btn = [b for t, b, _ in items if cat.sidebar_label in t and b[0] < 360]
+            if cat_btn:
+                self.click_box(cat_btn[0], post_delay=1.1)
             else:
-                self.click(240, 285, post_delay=1.0)
+                self.click(*cat.fallback_pos, post_delay=1.1)
 
         items = self.ocr()
         if stamina is None:
             stamina = self.parse_stamina(items)
         return stamina
 
-    def try_teleport_to_dungeon(self, dungeon: DailyPrepDungeon) -> str:
-        """Click '前往' on a Daily Prep card and attempt '快速移动'.
+    def _find_card_go_button(self, dungeon: TrainingDungeon, items: list[tuple[str, list[int], float]]) -> tuple[bool, Optional[list[int]]]:
+        """Locate the dungeon card title and its matching 「前往」 button directly beneath it."""
+        title_boxes = [
+            b for t, b, _ in items
+            if re.search(dungeon.card_regex, t) and b[0] >= 350 and 180 <= b[1] <= 560
+        ]
+        if not title_boxes:
+            return False, None
+
+        tx, ty = title_boxes[0][0], title_boxes[0][1]
+        go_boxes = [
+            b for t, b, _ in items
+            if t.strip() == "前往" and b[0] >= 450 and 200 <= b[1] <= 580
+        ]
+        candidates = [
+            gb for gb in go_boxes
+            if (-45 <= (gb[0] - tx) <= 170) and (45 <= (gb[1] - ty) <= 135)
+        ]
+        if candidates:
+            candidates.sort(key=lambda gb: abs((gb[0] - tx) - 40) + abs((gb[1] - ty) - 90))
+            return True, candidates[0]
+        return True, None
+
+    def try_teleport_to_dungeon(self, dungeon: TrainingDungeon) -> str:
+        """Click '前往' on a Training card (auto-scrolling if on Row 3) and attempt '快速移动'.
 
         Returns:
           'teleported' - clicked 快速移动 and landed in open world
-          'locked'     - waypoint not unlocked (shows 追踪, no 快速移动); backed out to 日常筹备
+          'locked'     - waypoint not unlocked (shows 追踪, no 快速移动); backed out to category
           'not_found'  - card not found on screen
           'aborted'    - stopping or safety guard triggered
         """
+        cat = TRAINING_CATEGORIES.get(dungeon.category, TRAINING_CATEGORIES["daily_prep"])
         items = self.ocr()
         if self.dismiss_safe_if_refill(items):
             return "aborted"
 
-        # Find card title and match its corresponding '前往' button on the same card
-        title_boxes = [b for t, b, _ in items if re.search(dungeon.card_regex, t) and b[0] >= 350 and b[1] >= 180]
-        go_boxes = [b for t, b, _ in items if t.strip() == "前往" and b[0] >= 450 and 240 <= b[1] <= 360]
-
-        target_box: Optional[list[int]] = None
-        if title_boxes and go_boxes:
-            tx = title_boxes[0][0]
-            # Card's 前往 sits slightly to the right of its title (+100..+240px)
-            candidates = [gb for gb in go_boxes if 40 <= (gb[0] - tx) <= 260]
-            if candidates:
-                candidates.sort(key=lambda gb: abs((gb[0] - tx) - 160))
-                target_box = candidates[0]
+        found_title, target_box = self._find_card_go_button(dungeon, items)
+        if target_box is None and (dungeon.needs_scroll or not found_title):
+            _log(f"Scrolling card grid vertically to expose 「前往」 for {dungeon.name}...")
+            self.ctrl.post_swipe(760, 560, 760, 220, 400).wait()
+            self.sleep(0.9)
+            items = self.ocr()
+            found_title, target_box = self._find_card_go_button(dungeon, items)
 
         if target_box is not None:
             _log(f"Clicking 「前往」 for {dungeon.name} at box {target_box}")
-            self.click_box(target_box, post_delay=1.6)
-        elif title_boxes:
+            self.click_box(target_box, post_delay=1.8)
+        elif found_title:
             _log(f"Clicking fallback 「前往」 for {dungeon.name} at {dungeon.fallback_go_pos}")
-            self.click(*dungeon.fallback_go_pos, post_delay=1.6)
+            self.click(*dungeon.fallback_go_pos, post_delay=1.8)
         else:
-            _log(f"Card {dungeon.name} not found on 日常筹备 screen.")
+            _log(f"Card {dungeon.name} not found on {cat.sidebar_label} screen.")
             return "not_found"
 
-        # Inspect map detail panel
-        for _ in range(4):
+        # Inspect map detail panel (click centered map pin (640, 360) if detail panel didn't auto-expand)
+        clicked_center_pin = False
+        for poll in range(6):
             if self.stopping:
                 return "aborted"
             m_items = self.ocr()
@@ -443,7 +498,6 @@ class _GameSession:
             if tp_boxes:
                 _log(f"{dungeon.name}: waypoint UNLOCKED -> clicking 「快速移动」")
                 self.click_box(tp_boxes[0], post_delay=1.5)
-                # Wait for loading screen to finish and Main World HUD to appear
                 for _w in range(25):
                     if self.stopping:
                         return "aborted"
@@ -456,13 +510,18 @@ class _GameSession:
             track_boxes = [b for t, b, _ in m_items if "追踪" in t and b[0] >= 850 and b[1] >= 580]
             if track_boxes:
                 _log(f"{dungeon.name}: waypoint LOCKED (only 「追踪」, no 「快速移动」) -> backing out safely")
-                # Press ESC to return from map back to 日常筹备
                 self.press_key(VK_ESC, post_delay=1.4)
-                # Verify we returned to 日常筹备 (or press ESC once more if needed)
                 check = self.ocr()
-                if not any("日常筹备" in t for t, _, _ in check) and not any("动机分析" in t for t, _, _ in check):
+                if not any(cat.sidebar_label in t for t, _, _ in check) and not any(cat.anchor_keyword in t for t, _, _ in check):
                     self.press_key(VK_ESC, post_delay=1.2)
                 return "locked"
+            if poll == 2 and not clicked_center_pin:
+                # If still on the map screen without the right-side detail panel, click centered pin (640, 360)
+                if any("探索度" in t for t, _, _ in m_items):
+                    _log("Map detail panel not expanded yet; clicking centered map pin (640, 360)...")
+                    self.click(640, 360, post_delay=1.0)
+                    clicked_center_pin = True
+                    continue
             self.sleep(0.6)
 
         _log(f"{dungeon.name}: map panel did not show 快速移动/追踪, backing out.")
@@ -513,11 +572,16 @@ class _GameSession:
                 _log(f"Detected unclaimed reward book marker at ({book[0]},{book[1]}) score={book[2]:.2f} -> resuming claim!")
                 return "unclaimed_reward"
 
-            # Look for floating hourglass title (e.g. 日常筹备 / 实战锻炼) to steer camera cleanly
+            # Look for floating hourglass title (e.g. 日常筹备 / 手法积累 / 潜质探索 / dungeon_name) to steer camera cleanly
             top_items = self.ocr(img, roi=[240, 60, 800, 360])
             hg_boxes = [
                 b for t, b, _ in top_items
-                if ("日常筹备" in t or (dungeon_name and dungeon_name in t))
+                if (
+                    "日常筹备" in t
+                    or "手法积累" in t
+                    or "潜质探索" in t
+                    or (dungeon_name and dungeon_name in t)
+                )
             ]
             if hg_boxes:
                 cx = hg_boxes[0][0] + hg_boxes[0][2] // 2
@@ -540,7 +604,7 @@ class _GameSession:
         _log("Could not reach 「F 开启历练」 within 16 steps.")
         return "failed"
 
-    def select_highest_unlocked_difficulty_and_enter(self) -> tuple[bool, Optional[int]]:
+    def select_highest_unlocked_difficulty_and_enter(self, dungeon_name: str = "") -> tuple[bool, Optional[int]]:
         """On entry dialog, pick highest unlocked tier, read stamina, and click 「进入历练」."""
         img = self.grab()
         items = self.ocr(img)
@@ -556,10 +620,11 @@ class _GameSession:
                 self.press_key(VK_ESC, post_delay=1.0)
                 return False, cur_stamina
 
-        # Scan left difficulty tiers (一阶..六阶) and pick lowest-on-screen unlocked row
+        # Scan left difficulty tiers (一阶..六阶; also accept bare dungeon_name on bright-selected Row 1)
         tier_rows = [
             (t, b) for t, b, _ in items
-            if re.search(r"[一二三四五六]阶", t) and b[0] < 240 and 60 <= b[1] <= 420
+            if (re.search(r"[一二三四五六]阶", t) or (dungeon_name and dungeon_name in t))
+            and b[0] < 240 and 65 <= b[1] <= 420
         ]
         tier_rows.sort(key=lambda pair: pair[1][1], reverse=True)  # highest tier (largest y) first
 
@@ -896,6 +961,7 @@ class SPStaminaDailyPrep(CustomAction):
         params: dict[str, Any] = {}
         # Read composable config nodes first (set via interface.json options without overwriting each other)
         for cfg_node in (
+            "SP_Stamina_CfgCategory",
             "SP_Stamina_CfgTarget",
             "SP_Stamina_CfgBudget",
             "SP_Stamina_CfgDouble",
@@ -919,6 +985,14 @@ class SPStaminaDailyPrep(CustomAction):
             pass
 
         target: str = str(params.get("target", "auto")).strip()
+        # Infer category from target when a specific skill/ascension dungeon is selected
+        if target in TRAINING_DUNGEONS:
+            category = TRAINING_DUNGEONS[target].category
+        else:
+            category = str(params.get("category", "daily_prep")).strip()
+            if category not in TRAINING_CATEGORIES:
+                category = "daily_prep"
+
         max_stamina: int = int(params.get("max_stamina", 240))
         prefer_double: bool = bool(params.get("prefer_double", True))
         auto_combat: bool = bool(params.get("auto_combat", True))
@@ -926,14 +1000,14 @@ class SPStaminaDailyPrep(CustomAction):
         max_runs: int = int(params.get("max_runs", 10))
 
         _log(
-            f"Start SP_StaminaDailyPrep: target={target}, max_stamina={max_stamina}, "
+            f"Start SP_StaminaDailyPrep: category={category}, target={target}, max_stamina={max_stamina}, "
             f"prefer_double={prefer_double}, auto_combat={auto_combat}, fallback={fallback_unlocked}"
         )
 
         session = _GameSession(context)
         try:
-            # 1. Open F2 -> 历练 -> 日常筹备 & read natural stamina
-            stamina_info = session.open_daily_prep()
+            # 1. Open F2 -> 历练 -> <category> & read natural stamina
+            stamina_info = session.open_training_category(category)
             if session.stopping:
                 return CustomAction.RunResult(success=False)
 
@@ -956,20 +1030,23 @@ class SPStaminaDailyPrep(CustomAction):
                 session.ensure_main_world()
                 return CustomAction.RunResult(success=True)
 
-            # 2. Build ordered list of Daily Prep dungeons to attempt
-            if target in DAILY_PREP_DUNGEONS:
+            # 2. Build ordered list of dungeons to attempt within the chosen category
+            cat_keys = [k for k, d in TRAINING_DUNGEONS.items() if d.category == category]
+            if target in TRAINING_DUNGEONS:
                 ordered_keys = [target]
                 if fallback_unlocked:
-                    ordered_keys.extend(k for k in AUTO_PRIORITY_ORDER if k != target)
-            else:
+                    ordered_keys.extend(k for k in cat_keys if k != target)
+            elif category == "daily_prep":
                 ordered_keys = list(AUTO_PRIORITY_ORDER)
+            else:
+                ordered_keys = list(cat_keys)
 
             # 3. Try teleporting to an unlocked dungeon
-            teleported_dungeon: Optional[DailyPrepDungeon] = None
+            teleported_dungeon: Optional[TrainingDungeon] = None
             for key in ordered_keys:
                 if session.stopping:
                     return CustomAction.RunResult(success=False)
-                dungeon = DAILY_PREP_DUNGEONS[key]
+                dungeon = TRAINING_DUNGEONS[key]
                 status = session.try_teleport_to_dungeon(dungeon)
                 if status == "teleported":
                     teleported_dungeon = dungeon
@@ -979,7 +1056,7 @@ class SPStaminaDailyPrep(CustomAction):
                     return CustomAction.RunResult(success=True)
 
             if teleported_dungeon is None:
-                _log("No requested Daily Prep dungeon has an unlocked waypoint (快速移动). Skipping safely.")
+                _log(f"No requested dungeon in {category} has an unlocked waypoint (快速移动). Skipping safely.")
                 session.ensure_main_world()
                 return CustomAction.RunResult(success=True)
 
@@ -991,7 +1068,7 @@ class SPStaminaDailyPrep(CustomAction):
             if approach_state == "unclaimed_reward":
                 resume_claim_first = True
             elif approach_state == "opened":
-                entered, verified_stamina = session.select_highest_unlocked_difficulty_and_enter()
+                entered, verified_stamina = session.select_highest_unlocked_difficulty_and_enter(teleported_dungeon.name)
                 if verified_stamina is not None:
                     cur_stamina = verified_stamina
                     budget = min(budget, cur_stamina)
@@ -1057,7 +1134,7 @@ class SPStaminaDailyPrep(CustomAction):
                 # After clicking 「再来一次」, either combat starts directly OR entry dialog reappears
                 self_check = session.ocr()
                 if any("进入历练" in t for t, _, _ in self_check):
-                    entered2, vs2 = session.select_highest_unlocked_difficulty_and_enter()
+                    entered2, vs2 = session.select_highest_unlocked_difficulty_and_enter(teleported_dungeon.name)
                     if vs2 is not None:
                         cur_stamina = vs2
                     if not entered2:

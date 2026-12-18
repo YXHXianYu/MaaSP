@@ -80,10 +80,10 @@
         {
             "name": "ClaimStamina",
             "label": "⚔️ 历练清体力",
-            "description": "进入 F2「历练 → 日常筹备」（资金筹集 / 实战锻炼 / 动机分析），自动选最高已解锁难度刷本并领取奖励。只消耗自然精力，不足 30 点或未解锁传送点自动安全跳过。",
+            "description": "进入 F2「历练」，支持日常筹备（经验/盎司/武器）、手法积累（6 种角色技能材料）与潜质探索（7 种角色突破材料），自动选最高已解锁难度刷本领奖。只消耗自然精力，不足 30 点或未解锁自动安全跳过。",
             "entry": "SP_ClaimStamina",
             "option": [
-                "StaminaTarget",
+                "StaminaCategory",
                 "StaminaBudget",
                 "StaminaPreferDouble",
                 "StaminaAutoCombat"
@@ -224,6 +224,56 @@
                 }
             ]
         },
+        "StaminaCategory": {
+            "type": "select",
+            "label": "历练分类",
+            "description": "选择要刷取的历练材料分类（均为单次 30 精力、支持 x2 双倍）。",
+            "default_case": "DailyPrep",
+            "cases": [
+                {
+                    "name": "DailyPrep",
+                    "label": "日常筹备（经验 / 盎司 / 武器）",
+                    "option": [
+                        "StaminaTarget"
+                    ],
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCategory": {
+                            "attach": {
+                                "category": "daily_prep"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "SkillMat",
+                    "label": "手法积累（角色技能 / 钻研材料）",
+                    "option": [
+                        "StaminaSkillTarget"
+                    ],
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCategory": {
+                            "attach": {
+                                "category": "skill_mat"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "AscensionMat",
+                    "label": "潜质探索（角色潜质突破材料）",
+                    "option": [
+                        "StaminaAscensionTarget"
+                    ],
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCategory": {
+                            "attach": {
+                                "category": "ascension_mat"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
         "StaminaTarget": {
             "type": "select",
             "label": "目标资源本（日常筹备）",
@@ -273,6 +323,178 @@
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "weapon_exp",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "StaminaSkillTarget": {
+            "type": "select",
+            "label": "目标技能本（手法积累）",
+            "description": "选择需要刷取的角色手法钻研材料副本（须已解锁该副本传送点）。",
+            "default_case": "SkillHero",
+            "cases": [
+                {
+                    "name": "SkillHero",
+                    "label": "英雄的道路（手法钻研材料-英雄）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "skill_hero",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "SkillGuard",
+                    "label": "护卫的刚韧（手法钻研材料-护卫）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "skill_guard",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "SkillKiller",
+                    "label": "凶手的执意（手法钻研材料-凶手）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "skill_killer",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "SkillDead",
+                    "label": "亡者的谕示（手法钻研材料-亡者）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "skill_dead",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "SkillSavior",
+                    "label": "救星的援手（手法钻研材料-救星）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "skill_savior",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "SkillWitness",
+                    "label": "证人的裁决（手法钻研材料-证人）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "skill_witness",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "StaminaAscensionTarget": {
+            "type": "select",
+            "label": "目标突破本（潜质探索）",
+            "description": "选择需要刷取的角色潜质突破材料副本（须已解锁该副本传送点）。",
+            "default_case": "AscBurn",
+            "cases": [
+                {
+                    "name": "AscBurn",
+                    "label": "燃烧实验（潜质突破材料-燃烧）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "asc_burn",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "AscFreeze",
+                    "label": "凝结实验（潜质突破材料-凝结）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "asc_freeze",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "AscShock",
+                    "label": "电激实验（潜质突破材料-电激）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "asc_shock",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "AscGravity",
+                    "label": "重力实验（潜质突破材料-重力）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "asc_gravity",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "AscRadiation",
+                    "label": "辐射实验（潜质突破材料-辐射）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "asc_radiation",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "AscPurify",
+                    "label": "纯化实验（潜质突破材料-纯化）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "asc_purify",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "AscCorrupt",
+                    "label": "腐化实验（潜质突破材料-腐化）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "asc_corrupt",
                                 "fallback_unlocked": false
                             }
                         }
@@ -650,6 +872,7 @@
                     "name": "ClaimStamina",
                     "enabled": true,
                     "option": {
+                        "StaminaCategory": "DailyPrep",
                         "StaminaTarget": "AutoUnlocked",
                         "StaminaBudget": "Max240",
                         "StaminaPreferDouble": "Yes",
@@ -770,6 +993,7 @@
                     "name": "ClaimStamina",
                     "enabled": true,
                     "option": {
+                        "StaminaCategory": "DailyPrep",
                         "StaminaTarget": "AutoUnlocked",
                         "StaminaBudget": "Max240",
                         "StaminaPreferDouble": "Yes",
