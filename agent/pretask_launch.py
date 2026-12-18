@@ -79,6 +79,23 @@ def get_window_pid(hwnd: int) -> int:
     return int(pid.value)
 
 
+def is_pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    STILL_ACTIVE = 259
+    handle = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        return False
+    try:
+        code = ctypes.c_ulong(0)
+        if ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+            return int(code.value) == STILL_ACTIVE
+        return False
+    finally:
+        ctypes.windll.kernel32.CloseHandle(handle)
+
+
 def find_game_window() -> int | None:
     for w in Toolkit.find_desktop_windows():
         cls = w.class_name or ""
@@ -268,17 +285,68 @@ def wait_for_game_window(timeout_sec: int = GAME_TIMEOUT_SEC, exclude_pid: int =
     return None
 
 
-def enter_main_world(game_hwnd: int, resource_dir: Path, auto_monthly_card: bool = True) -> bool:
-    for attempt in range(2):
+def launch_game_window(opts: dict[str, Any], resource_dir: Path) -> int | None:
+    """Launch Silver Palace via Official Launcher or Direct Client and wait for its UnrealWindow."""
+    mode = str(opts.get("LaunchMode", "ViaLauncher"))
+    if mode == "DirectClient":
+        client_opt = opts.get("ClientPath", {})
+        raw_path = client_opt.get("client_exe", "") if isinstance(client_opt, dict) else str(client_opt or "")
+        exe = Path(raw_path.strip().strip('"')) if raw_path.strip() else auto_find_exe("client")
+        if not exe or not exe.is_file():
+            log(f"未找到游戏客户端可执行文件: {raw_path or DEFAULT_CLIENT}")
+            return None
+        log(f"直接启动游戏客户端: {exe}")
+        spawn_detached(exe)
+        return wait_for_game_window(GAME_TIMEOUT_SEC)
+
+    launcher_hwnd = find_launcher_window(require_visible=True)
+    if not launcher_hwnd:
+        launcher_opt = opts.get("LauncherPath", {})
+        raw_path = launcher_opt.get("launcher_exe", "") if isinstance(launcher_opt, dict) else str(launcher_opt or "")
+        exe = Path(raw_path.strip().strip('"')) if raw_path.strip() else auto_find_exe("launcher")
+        if not exe or not exe.is_file():
+            log(f"未找到官方启动器: {raw_path or DEFAULT_LAUNCHER}")
+            return None
+        log(f"正在拉起或唤出官方启动器: {exe}")
+        spawn_detached(exe)
+        deadline = time.time() + LAUNCHER_TIMEOUT_SEC
+        while time.time() < deadline:
+            launcher_hwnd = find_launcher_window(require_visible=True)
+            if launcher_hwnd:
+                break
+            time.sleep(1.0)
+        if not launcher_hwnd:
+            log("等待官方启动器可见窗口超时")
+            return None
+        log(f"官方启动器已出现 (HWND={hex(launcher_hwnd)})，等待界面稳定 {LAUNCHER_SETTLE_SEC:.0f}s...")
+        time.sleep(LAUNCHER_SETTLE_SEC)
+    else:
+        log(f"检测到官方启动器已运行 (HWND={hex(launcher_hwnd)})")
+
+    if not click_start_in_launcher(launcher_hwnd, resource_dir):
+        log("点击启动器「开始游戏」失败")
+        return None
+    return wait_for_game_window(GAME_TIMEOUT_SEC)
+
+
+def enter_main_world(
+    game_hwnd: int,
+    resource_dir: Path,
+    opts: dict[str, Any],
+    auto_monthly_card: bool = True,
+) -> bool:
+    for attempt in range(3):
         log(f"正在处理登录标题页 / 着色器编译并进入大世界 (attempt {attempt + 1})...")
         restore_window(game_hwnd)
         time.sleep(0.8)
 
+        # Use Seize (foreground real input) so UE5 modals such as 「更新已完成，请重新启动游戏」
+        # never ignore PostMessage clicks.
         ctrl = Win32Controller(
             hWnd=game_hwnd,
             screencap_method=MaaWin32ScreencapMethodEnum.FramePool,
-            mouse_method=MaaWin32InputMethodEnum.PostMessageWithCursorPos,
-            keyboard_method=MaaWin32InputMethodEnum.PostMessageWithCursorPos,
+            mouse_method=MaaWin32InputMethodEnum.Seize,
+            keyboard_method=MaaWin32InputMethodEnum.Seize,
         )
         if not ctrl.post_connection().wait().succeeded:
             log("连接游戏主窗口失败")
@@ -311,17 +379,17 @@ def enter_main_world(game_hwnd: int, resource_dir: Path, auto_monthly_card: bool
             },
             "SP_StartGame_HotUpdateRestart": {
                 "recognition": "OCR",
-                "roi": [380, 260, 520, 260],
+                "roi": [340, 220, 600, 300],
                 "expected": "重新启动游戏|更新已完成",
                 "action": "DoNothing",
                 "next": ["SP_StartGame_HotUpdateConfirm"],
             },
             "SP_StartGame_HotUpdateConfirm": {
                 "recognition": "OCR",
-                "roi": [460, 380, 360, 180],
+                "roi": [460, 400, 360, 150],
                 "expected": "确认|确定",
                 "action": "Click",
-                "post_delay": 3000,
+                "post_delay": 2500,
             },
             "SP_StartGame_ClickMonthlyCard": {
                 "enabled": auto_monthly_card,
@@ -331,10 +399,31 @@ def enter_main_world(game_hwnd: int, resource_dir: Path, auto_monthly_card: bool
         detail = job.get()
         if detail and any(n.name == "SP_StartGame_HotUpdateConfirm" and n.completed for n in detail.nodes):
             old_pid = get_window_pid(game_hwnd)
-            log(f"检测到热更重启确认，等待旧进程 (PID={old_pid}) 退出并重新绑定新窗口...")
-            new_hwnd = wait_for_game_window(90, exclude_pid=old_pid)
+            log(f"检测到热更重启提示并已点击「确认」，等待旧进程 (PID={old_pid}) 退出...")
+
+            # Ensure the confirm click actually dismissed the old client (retry foreground click if still alive)
+            for retry in range(3):
+                exit_deadline = time.time() + 6.0
+                while time.time() < exit_deadline:
+                    if not is_pid_alive(old_pid):
+                        break
+                    time.sleep(0.8)
+                if not is_pid_alive(old_pid):
+                    break
+                if retry < 2:
+                    log(f"旧进程 (PID={old_pid}) 尚未退出，前台补点「确认」按钮 (retry {retry + 1})...")
+                    restore_window(game_hwnd)
+                    time.sleep(0.3)
+                    ctrl.post_click(640, 476).wait()
+
+            # Wait briefly (12s) in case the client auto-restarts on its own
+            log("旧客户端已退出，等待 12 秒观察是否自动重启...")
+            new_hwnd = wait_for_game_window(12, exclude_pid=old_pid)
             if not new_hwnd:
-                log("热更重启后未能找到新游戏窗口")
+                log("客户端未自动重启，正在重新拉起游戏...")
+                new_hwnd = launch_game_window(opts, resource_dir)
+            if not new_hwnd:
+                log("热更重启后未能重新拉起游戏窗口")
                 return False
             game_hwnd = new_hwnd
             continue
@@ -363,55 +452,14 @@ def main() -> int:
     game_hwnd = find_game_window()
 
     if not game_hwnd:
-        mode = str(opts.get("LaunchMode", "ViaLauncher"))
-        if mode == "DirectClient":
-            client_opt = opts.get("ClientPath", {})
-            raw_path = client_opt.get("client_exe", "") if isinstance(client_opt, dict) else str(client_opt or "")
-            exe = Path(raw_path.strip().strip('"')) if raw_path.strip() else auto_find_exe("client")
-            if not exe or not exe.is_file():
-                log(f"未找到游戏客户端可执行文件: {raw_path or DEFAULT_CLIENT}")
-                return 1
-            log(f"直接启动游戏客户端: {exe}")
-            spawn_detached(exe)
-            game_hwnd = wait_for_game_window(GAME_TIMEOUT_SEC)
-        else:
-            launcher_hwnd = find_launcher_window(require_visible=True)
-            if not launcher_hwnd:
-                # May be not running OR hidden in system tray -> spawn launcher exe to launch/unhide it
-                launcher_opt = opts.get("LauncherPath", {})
-                raw_path = launcher_opt.get("launcher_exe", "") if isinstance(launcher_opt, dict) else str(launcher_opt or "")
-                exe = Path(raw_path.strip().strip('"')) if raw_path.strip() else auto_find_exe("launcher")
-                if not exe or not exe.is_file():
-                    log(f"未找到官方启动器: {raw_path or DEFAULT_LAUNCHER}")
-                    return 1
-                log(f"正在拉起或唤出官方启动器: {exe}")
-                spawn_detached(exe)
-                deadline = time.time() + LAUNCHER_TIMEOUT_SEC
-                while time.time() < deadline:
-                    launcher_hwnd = find_launcher_window(require_visible=True)
-                    if launcher_hwnd:
-                        break
-                    time.sleep(1.0)
-                if not launcher_hwnd:
-                    log("等待官方启动器可见窗口超时")
-                    return 1
-                log(f"官方启动器已出现 (HWND={hex(launcher_hwnd)})，等待界面稳定 {LAUNCHER_SETTLE_SEC:.0f}s...")
-                time.sleep(LAUNCHER_SETTLE_SEC)
-            else:
-                log(f"检测到官方启动器已运行 (HWND={hex(launcher_hwnd)})")
-
-            if not click_start_in_launcher(launcher_hwnd, resource_dir):
-                log("点击启动器「开始游戏」失败")
-                return 1
-            game_hwnd = wait_for_game_window(GAME_TIMEOUT_SEC)
-
+        game_hwnd = launch_game_window(opts, resource_dir)
         if not game_hwnd:
             log("等待游戏窗口启动超时")
             return 1
     else:
         log(f"检测到《白银之城》已在运行 (HWND={hex(game_hwnd)})")
 
-    return 0 if enter_main_world(game_hwnd, resource_dir, auto_monthly) else 1
+    return 0 if enter_main_world(game_hwnd, resource_dir, opts, auto_monthly) else 1
 
 
 if __name__ == "__main__":
