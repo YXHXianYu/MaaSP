@@ -80,7 +80,7 @@
         {
             "name": "ClaimStamina",
             "label": "⚔️ 历练清体力",
-            "description": "进入 F2「历练」，支持日常筹备（经验/盎司/武器）、手法积累（6 种角色技能材料）与潜质探索（7 种角色突破材料），自动选最高已解锁难度刷本领奖。只消耗自然精力，不足 30 点或未解锁自动安全跳过。",
+            "description": "支持日常筹备、手法积累（技能材料）与潜质探索（突破材料），自动选最高已解锁难度刷本。仅消耗自然精力，不足 30 点安全跳过。",
             "entry": "SP_ClaimStamina",
             "option": [
                 "StaminaCategory",
@@ -227,12 +227,12 @@
         "StaminaCategory": {
             "type": "select",
             "label": "历练分类",
-            "description": "选择要刷取的历练材料分类（均为单次 30 精力、支持 x2 双倍）。",
+            "description": "日常筹备=经验/盎司/武器；手法积累=技能材料；潜质探索=突破材料。",
             "default_case": "DailyPrep",
             "cases": [
                 {
                     "name": "DailyPrep",
-                    "label": "日常筹备（经验 / 盎司 / 武器）",
+                    "label": "日常筹备",
                     "option": [
                         "StaminaTarget"
                     ],
@@ -246,7 +246,7 @@
                 },
                 {
                     "name": "SkillMat",
-                    "label": "手法积累（角色技能 / 钻研材料）",
+                    "label": "手法积累",
                     "option": [
                         "StaminaSkillTarget"
                     ],
@@ -260,7 +260,7 @@
                 },
                 {
                     "name": "AscensionMat",
-                    "label": "潜质探索（角色潜质突破材料）",
+                    "label": "潜质探索",
                     "option": [
                         "StaminaAscensionTarget"
                     ],
@@ -276,13 +276,13 @@
         },
         "StaminaTarget": {
             "type": "select",
-            "label": "目标资源本（日常筹备）",
-            "description": "选择三大基础资源本之一，或选「自动选择已解锁副本」（自动按资金筹集 → 实战锻炼 → 动机分析检测传送点）。",
+            "label": "目标副本",
+            "description": "自动选择按「资金筹集 → 实战锻炼 → 动机分析」顺序寻找已解锁传送点。",
             "default_case": "AutoUnlocked",
             "cases": [
                 {
                     "name": "AutoUnlocked",
-                    "label": "自动选择已解锁副本（推荐）",
+                    "label": "自动选择",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -294,7 +294,7 @@
                 },
                 {
                     "name": "Money",
-                    "label": "资金筹集（盎司 / 金币）",
+                    "label": "资金筹集",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -306,7 +306,7 @@
                 },
                 {
                     "name": "CombatExp",
-                    "label": "实战锻炼（角色阅历 / 经验）",
+                    "label": "实战锻炼",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -318,7 +318,7 @@
                 },
                 {
                     "name": "WeaponExp",
-                    "label": "动机分析（武器 / 装备经验）",
+                    "label": "动机分析",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -332,13 +332,13 @@
         },
         "StaminaSkillTarget": {
             "type": "select",
-            "label": "目标技能本（手法积累）",
-            "description": "选择需要刷取的角色手法钻研材料副本（须已解锁该副本传送点）。",
+            "label": "目标副本",
+            "description": "选择角色手法钻研（技能）材料本（须已解锁传送点）。",
             "default_case": "SkillHero",
             "cases": [
                 {
                     "name": "SkillHero",
-                    "label": "英雄的道路（手法钻研材料-英雄）",
+                    "label": "英雄的道路",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -350,7 +350,7 @@
                 },
                 {
                     "name": "SkillGuard",
-                    "label": "护卫的刚韧（手法钻研材料-护卫）",
+                    "label": "护卫的刚韧",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -362,7 +362,7 @@
                 },
                 {
                     "name": "SkillKiller",
-                    "label": "凶手的执意（手法钻研材料-凶手）",
+                    "label": "凶手的执意",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -374,7 +374,7 @@
                 },
                 {
                     "name": "SkillDead",
-                    "label": "亡者的谕示（手法钻研材料-亡者）",
+                    "label": "亡者的谕示",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -386,7 +386,7 @@
                 },
                 {
                     "name": "SkillSavior",
-                    "label": "救星的援手（手法钻研材料-救星）",
+                    "label": "救星的援手",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -398,7 +398,7 @@
                 },
                 {
                     "name": "SkillWitness",
-                    "label": "证人的裁决（手法钻研材料-证人）",
+                    "label": "证人的裁决",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -412,13 +412,13 @@
         },
         "StaminaAscensionTarget": {
             "type": "select",
-            "label": "目标突破本（潜质探索）",
-            "description": "选择需要刷取的角色潜质突破材料副本（须已解锁该副本传送点）。",
+            "label": "目标副本",
+            "description": "选择角色潜质突破材料本（须已解锁传送点）。",
             "default_case": "AscBurn",
             "cases": [
                 {
                     "name": "AscBurn",
-                    "label": "燃烧实验（潜质突破材料-燃烧）",
+                    "label": "燃烧实验",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -430,7 +430,7 @@
                 },
                 {
                     "name": "AscFreeze",
-                    "label": "凝结实验（潜质突破材料-凝结）",
+                    "label": "凝结实验",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -442,7 +442,7 @@
                 },
                 {
                     "name": "AscShock",
-                    "label": "电激实验（潜质突破材料-电激）",
+                    "label": "电激实验",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -454,7 +454,7 @@
                 },
                 {
                     "name": "AscGravity",
-                    "label": "重力实验（潜质突破材料-重力）",
+                    "label": "重力实验",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -466,7 +466,7 @@
                 },
                 {
                     "name": "AscRadiation",
-                    "label": "辐射实验（潜质突破材料-辐射）",
+                    "label": "辐射实验",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -478,7 +478,7 @@
                 },
                 {
                     "name": "AscPurify",
-                    "label": "纯化实验（潜质突破材料-纯化）",
+                    "label": "纯化实验",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -490,7 +490,7 @@
                 },
                 {
                     "name": "AscCorrupt",
-                    "label": "腐化实验（潜质突破材料-腐化）",
+                    "label": "腐化实验",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -505,12 +505,12 @@
         "StaminaBudget": {
             "type": "select",
             "label": "本次精力上限",
-            "description": "单次最多消耗的自然精力上限（只花自然精力，绝不买体力或吃药）。",
+            "description": "单次最多消耗的自然精力（绝不买体力或吃药）。",
             "default_case": "Max240",
             "cases": [
                 {
                     "name": "Max240",
-                    "label": "全部清完（上限 240）",
+                    "label": "全部 (240)",
                     "pipeline_override": {
                         "SP_Stamina_CfgBudget": {
                             "attach": {
@@ -521,7 +521,7 @@
                 },
                 {
                     "name": "Max180",
-                    "label": "最多 180 精力",
+                    "label": "180 精力",
                     "pipeline_override": {
                         "SP_Stamina_CfgBudget": {
                             "attach": {
@@ -532,7 +532,7 @@
                 },
                 {
                     "name": "Max150",
-                    "label": "日常达标（最多 150 精力）",
+                    "label": "150 精力",
                     "pipeline_override": {
                         "SP_Stamina_CfgBudget": {
                             "attach": {
@@ -543,7 +543,7 @@
                 },
                 {
                     "name": "Max120",
-                    "label": "最多 120 精力",
+                    "label": "120 精力",
                     "pipeline_override": {
                         "SP_Stamina_CfgBudget": {
                             "attach": {
@@ -554,7 +554,7 @@
                 },
                 {
                     "name": "Max60",
-                    "label": "最多 60 精力",
+                    "label": "60 精力",
                     "pipeline_override": {
                         "SP_Stamina_CfgBudget": {
                             "attach": {
@@ -565,7 +565,7 @@
                 },
                 {
                     "name": "Max30",
-                    "label": "仅刷 1 次（30 精力）",
+                    "label": "30 精力",
                     "pipeline_override": {
                         "SP_Stamina_CfgBudget": {
                             "attach": {
@@ -578,8 +578,8 @@
         },
         "StaminaPreferDouble": {
             "type": "switch",
-            "label": "优先双倍领取（消耗 60 精力）",
-            "description": "余额与剩余预算 ≥ 60 时自动勾选 x2 双倍奖励，大幅缩短刷本次数。",
+            "label": "优先双倍领奖",
+            "description": "余额与预算 ≥ 60 时勾选 x2（消耗 60 精力）。",
             "default_case": "Yes",
             "cases": [
                 {
