@@ -14,13 +14,14 @@
         "recognition": "DirectHit",
         "action": "DoNothing",
         "next": [
+            "SP_Events_PageReady",
             "SP_Events_EnterFromMenu",
             "[JumpBack]SP_EscMenu_Page2_Back",
             "[JumpBack]SP_EscMenu_FromMainWorld",
             "[JumpBack]SP_StartGame_ClickMonthlyCard",
             "[JumpBack]SP_StartGame_ClickToStart",
             "[JumpBack]SP_StartGame_TitleIdleWake",
-            "[JumpBack]SP_Overlay_Dismiss",
+            "[JumpBack]SP_Events_DismissOverlay",
             "[JumpBack]SP_EscMenu_PressEscFallback"
         ]
     },
@@ -29,7 +30,7 @@
         "roi": [200, 260, 160, 90],
         "expected": "城中大事",
         "action": "Click",
-        "post_delay": 2000,
+        "post_delay": 2400,
         "next": [
             "SP_Events_PageReady"
         ]
@@ -39,7 +40,7 @@
         "roi": [40, 15, 160, 55],
         "expected": "城中大事",
         "action": "DoNothing",
-        "timeout": 5000,
+        "timeout": 6000,
         "next": [
             "SP_Events_Tab14Day",
             "SP_Events_TabOpening",
@@ -47,11 +48,12 @@
         ]
     },
     "SP_Events_Tab14Day": {
+        "desc": "限定左上首位活动栏位 ROI，避免与下方「奇案推演」冲突，兼容 OCR 漏字",
         "recognition": "OCR",
-        "roi": [30, 80, 210, 580],
-        "expected": "十四.推演|十四日|十四目",
+        "roi": [25, 95, 185, 85],
+        "expected": "十四|推演",
         "action": "Click",
-        "post_delay": 1200,
+        "post_delay": 1400,
         "focus": {
             "Node.Action.Succeeded": "检查「十四日推演」签到"
         },
@@ -62,27 +64,29 @@
         ]
     },
     "SP_Events_Claim14Day": {
-        "desc": "仅匹配可领取/立即签到/点击领取，绝不误点明日可领或待签到",
+        "desc": "匹配「待领取 / 可领取 / 立即签到 / 点击领取」，严格跳过已领取、明日可领与待签到",
         "recognition": "OCR",
-        "roi": [620, 200, 620, 440],
-        "expected": "^(可领取|领取|立即签到|点击领取)$",
+        "roi": [540, 200, 0, 440],
+        "expected": "^(待领取|可领取|领取|立即签到|点击领取)$",
         "action": "Click",
         "post_delay": 1500,
-        "max_hit": 2,
+        "timeout": 12000,
+        "max_hit": 7,
         "focus": {
             "Node.Action.Succeeded": "已领取「十四日推演」奖励"
         },
         "next": [
-            "[JumpBack]SP_Overlay_Dismiss",
-            "SP_NoOp"
+            "[JumpBack]SP_Events_DismissSpecialObtain",
+            "[JumpBack]SP_Events_DismissOverlay",
+            "SP_Events_BackOnEventsPage"
         ]
     },
     "SP_Events_TabOpening": {
         "recognition": "OCR",
-        "roi": [30, 80, 210, 580],
-        "expected": "开幕签到",
+        "roi": [25, 165, 185, 120],
+        "expected": "开幕签到|开幕|签到",
         "action": "Click",
-        "post_delay": 1200,
+        "post_delay": 1400,
         "focus": {
             "Node.Action.Succeeded": "检查「开幕签到」"
         },
@@ -92,19 +96,47 @@
         ]
     },
     "SP_Events_ClaimOpening": {
+        "desc": "匹配「待领取 / 可领取 / 立即签到 / 点击领取」，严格跳过已领取、明日可领与待签到",
         "recognition": "OCR",
-        "roi": [340, 340, 900, 330],
-        "expected": "^(可领取|领取|立即签到|点击领取)$",
+        "roi": [280, 340, 0, 340],
+        "expected": "^(待领取|可领取|领取|立即签到|点击领取)$",
         "action": "Click",
         "post_delay": 1500,
-        "max_hit": 2,
+        "timeout": 12000,
+        "max_hit": 7,
         "focus": {
             "Node.Action.Succeeded": "已领取「开幕签到」奖励"
         },
         "next": [
-            "[JumpBack]SP_Overlay_Dismiss",
-            "SP_NoOp"
+            "[JumpBack]SP_Events_DismissSpecialObtain",
+            "[JumpBack]SP_Events_DismissOverlay",
+            "SP_Events_BackOnEventsPage"
         ]
+    },
+    "SP_Events_DismissSpecialObtain": {
+        "desc": "处理签到送角色/坐骑/动机时出现的右上角「跳过」按钮",
+        "recognition": "OCR",
+        "roi": [920, 20, 0, 100],
+        "expected": "跳过",
+        "action": "Click",
+        "post_delay": 1800
+    },
+    "SP_Events_DismissOverlay": {
+        "desc": "关闭活动领奖或角色获得展示弹窗（覆盖底部点击空白处继续）",
+        "recognition": "OCR",
+        "roi": [300, 160, 0, 540],
+        "expected": "点击空白|点击任意处|获得奖励|获得以下|获得物品|确定|确认",
+        "action": "Click",
+        "target": [640, 660, 40, 20],
+        "post_delay": 1600
+    },
+    "SP_Events_BackOnEventsPage": {
+        "desc": "确认已回到「城中大事」界面且弹窗完全消失后，再跳回继续检查下一天",
+        "recognition": "OCR",
+        "roi": [40, 15, 160, 55],
+        "expected": "城中大事",
+        "action": "DoNothing",
+        "post_delay": 700
     },
     "SP_Events_Exit": {
         "recognition": "DirectHit",
@@ -119,7 +151,7 @@
         "recognition": "DirectHit",
         "action": "DoNothing",
         "focus": {
-            "Node.PipelineNode.Succeeded": "活动签到检查完成"
+            "Node.Action.Succeeded": "活动签到检查完成"
         }
     }
 }
