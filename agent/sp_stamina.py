@@ -245,11 +245,14 @@ class _GameSession:
         return not self.stopping
 
     def grab(self) -> np.ndarray:
+        """Capture frame at native MaaFramework scaled resolution (short side 720, e.g. 1280x720 or 1152x720)."""
         img = self.ctrl.post_screencap().wait().get()
         if img is None:
             raise RuntimeError("post_screencap returned None")
-        if img.shape[1] != 1280 or img.shape[0] != 720:
-            img = cv2.resize(img, (1280, 720), interpolation=cv2.INTER_AREA)
+        h, w = img.shape[:2]
+        if h != 720 and h > 0:
+            new_w = max(1, int(round(w * (720.0 / h))))
+            img = cv2.resize(img, (new_w, 720), interpolation=cv2.INTER_AREA)
         return img
 
     def ocr(self, img: Optional[np.ndarray] = None, roi: Optional[list[int]] = None) -> list[tuple[str, list[int], float]]:
@@ -257,7 +260,15 @@ class _GameSession:
             img = self.grab()
         node: dict[str, Any] = {"recognition": "OCR"}
         if roi is not None:
-            node["roi"] = roi
+            h, w = img.shape[:2]
+            rx, ry, rw, rh = roi
+            rx = max(0, min(rx, w - 1))
+            ry = max(0, min(ry, h - 1))
+            if rw > 0:
+                rw = min(rw, w - rx)
+            if rh > 0:
+                rh = min(rh, h - ry)
+            node["roi"] = [rx, ry, rw, rh]
         det = self.ctx.run_recognition("_sp_stamina_ocr", img, {"_sp_stamina_ocr": node})
         if not det or not det.all_results:
             return []
@@ -265,7 +276,7 @@ class _GameSession:
 
     def click(self, x: int, y: int, post_delay: float = 0.0) -> None:
         # Hard safety guard: never allow clicks on the top-right stamina '+' icon
-        if x >= 1110 and y <= 65:
+        if x >= 1000 and y <= 65:
             _log(f"SAFETY GUARD: blocked unsafe click near stamina '+' at ({x}, {y})")
             return
         self.ctrl.post_click(int(x), int(y)).wait()
@@ -339,9 +350,8 @@ class _GameSession:
         return True
 
     def parse_stamina(self, items: list[tuple[str, list[int], float]]) -> Optional[tuple[int, int]]:
-        """Parse 'NNN/240' (or 'NNN/NNN') from top-right stamina area."""
-        # Prefer boxes in top-right (x >= 950, y <= 90)
-        top_right = [t for t, box, _ in items if box[0] >= 950 and box[1] <= 90]
+        """Parse 'NNN/240' (or 'NNN/NNN') from top-right stamina area (16:9 & 16:10 compatible)."""
+        top_right = [t for t, box, _ in items if box[0] >= 840 and box[1] <= 90]
         for text in top_right:
             m = re.search(r"(\d{1,3})\s*/\s*(\d{2,3})", text)
             if m:
@@ -494,7 +504,7 @@ class _GameSession:
             m_items = self.ocr()
             if self.dismiss_safe_if_refill(m_items):
                 return "aborted"
-            tp_boxes = [b for t, b, _ in m_items if "快速移动" in t and b[0] >= 850 and b[1] >= 580]
+            tp_boxes = [b for t, b, _ in m_items if "快速移动" in t and b[0] >= 720 and b[1] >= 560]
             if tp_boxes:
                 _log(f"{dungeon.name}: waypoint UNLOCKED -> clicking 「快速移动」")
                 self.click_box(tp_boxes[0], post_delay=1.5)
@@ -507,7 +517,7 @@ class _GameSession:
                         return "teleported"
                     self.sleep(0.8)
                 return "teleported"
-            track_boxes = [b for t, b, _ in m_items if "追踪" in t and b[0] >= 850 and b[1] >= 580]
+            track_boxes = [b for t, b, _ in m_items if "追踪" in t and b[0] >= 720 and b[1] >= 560]
             if track_boxes:
                 _log(f"{dungeon.name}: waypoint LOCKED (only 「追踪」, no 「快速移动」) -> backing out safely")
                 self.press_key(VK_ESC, post_delay=1.4)
@@ -516,10 +526,11 @@ class _GameSession:
                     self.press_key(VK_ESC, post_delay=1.2)
                 return "locked"
             if poll == 2 and not clicked_center_pin:
-                # If still on the map screen without the right-side detail panel, click centered pin (640, 360)
+                # If still on the map screen without the right-side detail panel, click centered pin
                 if any("探索度" in t for t, _, _ in m_items):
-                    _log("Map detail panel not expanded yet; clicking centered map pin (640, 360)...")
-                    self.click(640, 360, post_delay=1.0)
+                    img_w = self.grab().shape[1]
+                    _log(f"Map detail panel not expanded yet; clicking centered map pin ({img_w // 2}, 360)...")
+                    self.click(img_w // 2, 360, post_delay=1.0)
                     clicked_center_pin = True
                     continue
             self.sleep(0.6)
@@ -620,31 +631,39 @@ class _GameSession:
                 self.press_key(VK_ESC, post_delay=1.0)
                 return False, cur_stamina
 
-        # Scan left difficulty tiers (一阶..六阶; also accept bare dungeon_name on bright-selected Row 1)
-        tier_rows = [
-            (t, b) for t, b, _ in items
-            if (re.search(r"[一二三四五六]阶", t) or (dungeon_name and dungeon_name in t))
-            and b[0] < 240 and 65 <= b[1] <= 420
+        # Scan the 6 fixed difficulty rows from Tier 6 down to Tier 1 using the padlock template.
+        # This is immune to bright-white selection highlight washing out OCR text on the currently selected tier!
+        fixed_tiers = [
+            (6, 364),
+            (5, 310),
+            (4, 256),
+            (3, 202),
+            (2, 148),
+            (1, 94),
         ]
-        tier_rows.sort(key=lambda pair: pair[1][1], reverse=True)  # highest tier (largest y) first
-
-        chosen_tier: Optional[tuple[str, list[int]]] = None
-        for text, box in tier_rows:
-            cy = box[1] + box[3] // 2
-            is_locked = False
-            if self.lock_tpl is not None and 16 <= cy <= 700:
-                patch = img[max(0, cy - 18):min(720, cy + 18), 200:238]
+        chosen_pos: Optional[tuple[str, int, int]] = None
+        if self.lock_tpl is not None:
+            for tier_num, cy in fixed_tiers:
+                patch = img[max(0, cy - 18):min(720, cy + 18), 198:240]
                 if patch.shape[0] >= self.lock_tpl.shape[0] and patch.shape[1] >= self.lock_tpl.shape[1]:
                     score = float(cv2.matchTemplate(patch, self.lock_tpl, cv2.TM_CCOEFF_NORMED).max())
-                    if score >= 0.72:
-                        is_locked = True
-            if not is_locked:
-                chosen_tier = (text, box)
-                break
+                    if score < 0.72:
+                        chosen_pos = (f"{dungeon_name or '历练'}·{tier_num}阶", 115, cy)
+                        break
+        else:
+            tier_rows = [
+                (t, b) for t, b, _ in items
+                if (re.search(r"[一二三四五六]阶", t) or (dungeon_name and dungeon_name in t))
+                and b[0] < 240 and 65 <= b[1] <= 420
+            ]
+            tier_rows.sort(key=lambda pair: pair[1][1], reverse=True)
+            if tier_rows:
+                t, b = tier_rows[0]
+                chosen_pos = (t, b[0] + b[2] // 2, b[1] + b[3] // 2)
 
-        if chosen_tier is not None:
-            _log(f"Selecting highest unlocked difficulty: {chosen_tier[0]}")
-            self.click_box(chosen_tier[1], post_delay=0.6)
+        if chosen_pos is not None:
+            _log(f"Selecting highest unlocked difficulty: {chosen_pos[0]}")
+            self.click(chosen_pos[1], chosen_pos[2], post_delay=0.6)
 
         # Click 「进入历练」 and verify the modal closes
         for attempt in range(4):
@@ -653,7 +672,7 @@ class _GameSession:
             check = self.ocr()
             if self.dismiss_safe_if_refill(check):
                 return False, cur_stamina
-            enter_boxes = [b for t, b, _ in check if "进入历练" in t and b[0] >= 900 and b[1] >= 580]
+            enter_boxes = [b for t, b, _ in check if "进入历练" in t and b[0] >= 750 and b[1] >= 560]
             if not enter_boxes:
                 return True, cur_stamina
             _log(f"Clicking 「进入历练」 (attempt {attempt + 1})")
@@ -745,8 +764,8 @@ class _GameSession:
         finally:
             self.release_all_inputs()
 
-    def track_and_open_reward_beacon(self, max_steps: int = 65) -> bool:
-        """Rotate camera to center the white floating book icon and walk to 「F 领取奖励」.
+    def track_and_open_reward_beacon(self, max_steps: int = 45) -> bool:
+        """Rotate camera (critically damped, zero oscillation) to center the white book icon and walk to 「F 领取奖励」.
 
         Includes obstacle unstuck (jump-vault & strafe bypass) in case combat ended behind
         a balcony railing, bench, or flowerbed.
@@ -756,6 +775,7 @@ class _GameSession:
             _log("WARNING: reward_book_marker.png template missing, falling back to straight W approach.")
 
         stuck_turns = 0
+        turn_streak = 0
         forward_stuck = 0
         unstuck_count = 0
         last_w_pos: Optional[tuple[int, int]] = None
@@ -765,14 +785,17 @@ class _GameSession:
                     return False
 
                 img = self.grab()
+                h, w = img.shape[:2]
+                cx_screen = w // 2
+
                 # Check if reward modal is ALREADY open
-                full_check = self.ocr(img, roi=[280, 150, 620, 420])
+                full_check = self.ocr(img, roi=[int(w * 0.20), 150, int(w * 0.55), 420])
                 if any("可消耗精力" in t for t, _, _ in full_check):
                     _log("Reward claim modal already open.")
                     return True
 
-                # Check interact prompt around center-right [570, 300, 340, 150]
-                inter = self.ocr(img, roi=[570, 300, 340, 150])
+                # Wider interaction prompt ROI (handles slopes, NPC overlap, and 16:10 / 16:9)
+                inter = self.ocr(img, roi=[int(w * 0.40), 250, int(w * 0.42), 230])
                 if any(("领取奖励" in t or ("领取" in t and "奖励" in t)) for t, _, _ in inter):
                     _log(f"Reached 「F 领取奖励」 at step {step}! Pressing F...")
                     self.press_key(VK_F, post_delay=1.8)
@@ -797,29 +820,33 @@ class _GameSession:
                 bx = max_loc[0] + self.book_tpl.shape[1] // 2
                 by = max_loc[1] + self.book_tpl.shape[0] // 2
 
-                if max_val < 0.65:
-                    # Not visible in front — rotate camera ~90 deg right to scan
+                if max_val < 0.60:
+                    # Not visible in front — rotate camera ~75 deg right to scan
                     stuck_turns += 1
+                    turn_streak = 0
                     forward_stuck = 0
                     last_w_pos = None
                     if stuck_turns % 4 == 0:
                         self.hold_key(VK_S, 0.40)
                         self.press_key(VK_SPACE, post_delay=0.15)
-                    _turn_camera_yaw(550, steps=12)
+                    _turn_camera_yaw(420, steps=10)
                     self.sleep(0.12)
                     continue
 
                 stuck_turns = 0
-                err = bx - 640
-                if abs(err) > 85:
-                    # Proportional yaw rotation to center the book icon
-                    dx = max(-900, min(900, int(err * 2.2)))
-                    _turn_camera_yaw(dx, steps=10)
+                err = bx - cx_screen
+                # Critically-damped yaw control (gain 0.72, deadband 125px) eliminates left/right oscillation!
+                # Also force a forward W step if we turned twice and beacon is already within +/-220px.
+                if abs(err) > 125 and not (turn_streak >= 2 and abs(err) <= 220):
+                    dx = max(-420, min(420, int(err * 0.72)))
+                    _turn_camera_yaw(dx, steps=8)
+                    turn_streak += 1
                     self.sleep(0.08)
                     last_w_pos = None
                     forward_stuck = 0
                 else:
-                    # Detect if previous W steps made zero visual progress (blocked by railing/planter)
+                    turn_streak = 0
+                    # Detect if previous W steps made zero visual progress (blocked by railing/planter/NPC)
                     if last_w_pos is not None:
                         if abs(bx - last_w_pos[0]) < 24 and abs(by - last_w_pos[1]) < 18:
                             forward_stuck += 1
@@ -847,8 +874,10 @@ class _GameSession:
                             self.jump_forward(0.55)
                         self.sleep(0.12)
                     else:
-                        # Centered! Walk straight forward toward the glowing vortex
-                        self.hold_key(VK_W, 0.35)
+                        # Gently nudge camera if slightly off-center while walking forward
+                        if abs(err) > 55:
+                            _turn_camera_yaw(max(-160, min(160, int(err * 0.45))), steps=4)
+                        self.hold_key(VK_W, 0.38)
                         self.sleep(0.10)
 
             _log(f"Could not reach 「F 领取奖励」 within {max_steps} steps.")
@@ -1102,11 +1131,19 @@ class SPStaminaDailyPrep(CustomAction):
                         session.ensure_main_world()
                         return CustomAction.RunResult(success=False)
 
-                # Track white book marker & open 「F 领取奖励」
+                # Track white book marker & open 「F 领取奖励」 (with 1 teleport-reset recovery if stuck)
                 if not session.track_and_open_reward_beacon():
-                    _log("Failed to open reward beacon after combat; returning to Main World.")
-                    session.ensure_main_world()
-                    return CustomAction.RunResult(success=False)
+                    _log("Beacon tracking timed out; attempting 1 teleport-reset recovery to re-approach unclaimed reward...")
+                    session.open_training_category(teleported_dungeon.category)
+                    if session.try_teleport_to_dungeon(teleported_dungeon) == "teleported":
+                        if not session.track_and_open_reward_beacon(max_steps=35):
+                            _log("Failed to open reward beacon even after teleport recovery; returning to Main World.")
+                            session.ensure_main_world()
+                            return CustomAction.RunResult(success=False)
+                    else:
+                        _log("Failed to re-teleport for reward beacon recovery; returning to Main World.")
+                        session.ensure_main_world()
+                        return CustomAction.RunResult(success=False)
 
                 # Claim x2 (60) or x1 (30)
                 claimed, cost, est_after = session.claim_reward_modal(
