@@ -26,7 +26,7 @@
     },
     "SP_Todo_PressF2FromWorld": {
         "recognition": "OCR",
-        "roi": [1120, 665, 155, 45],
+        "roi": [960, 660, 0, 60],
         "expected": "功能轮盘",
         "action": "ClickKey",
         "key": 113,

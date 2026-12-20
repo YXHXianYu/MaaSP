@@ -77,7 +77,7 @@
         "desc": "【待实机校准】城市地产协助一键派遣骨架（默认关闭）",
         "enabled": false,
         "recognition": "OCR",
-        "roi": [1170, 80, 100, 90],
+        "roi": [1020, 80, 0, 90],
         "expected": "\\d+/\\d+",
         "action": "Click",
         "post_delay": 1800,
@@ -92,7 +92,7 @@
     },
     "SP_Estate_Assist_OneClick": {
         "recognition": "OCR",
-        "roi": [780, 560, 420, 140],
+        "roi": [720, 560, 0, 140],
         "expected": "一键协助|一键领取|再次协助",
         "action": "Click",
         "post_delay": 1500,
@@ -134,7 +134,7 @@
     },
     "SP_Estate_StagePlan_Claim": {
         "recognition": "OCR",
-        "roi": [780, 540, 420, 140],
+        "roi": [720, 540, 0, 140],
         "expected": "一键领取|领取奖励|领取",
         "action": "Click",
         "post_delay": 1400,

@@ -87,7 +87,7 @@
     },
     "SP_Launch_ClickStartInLauncher": {
         "recognition": "OCR",
-        "roi": [920, 520, 320, 120],
+        "roi": [840, 500, 0, 160],
         "expected": "开始游戏",
         "action": "Click",
         "post_delay": 5000,
@@ -152,7 +152,7 @@
     },
     "SP_InMainWorld_Check": {
         "recognition": "OCR",
-        "roi": [1120, 665, 155, 45],
+        "roi": [960, 660, 0, 60],
         "expected": "功能轮盘",
         "action": "DoNothing",
         "focus": {
@@ -164,7 +164,7 @@
     },
     "SP_InEscMenu_Check": {
         "recognition": "OCR",
-        "roi": [980, 420, 130, 50],
+        "roi": [860, 400, 0, 90],
         "expected": "脱离卡死",
         "action": "DoNothing",
         "focus": {
@@ -186,7 +186,7 @@
     },
     "SP_StartGame_TitleIdleWake": {
         "recognition": "OCR",
-        "roi": [1190, 630, 80, 55],
+        "roi": [960, 610, 0, 100],
         "expected": "退出",
         "action": "Click",
         "target": [640, 440, 40, 40],
@@ -241,7 +241,7 @@
     },
     "SP_MainWorld_Reached": {
         "recognition": "OCR",
-        "roi": [1120, 665, 155, 45],
+        "roi": [960, 660, 0, 60],
         "expected": "功能轮盘",
         "action": "DoNothing",
         "focus": {
@@ -250,8 +250,8 @@
     },
     "SP_Overlay_Dismiss": {
         "recognition": "OCR",
-        "roi": [360, 220, 560, 460],
-        "expected": "点击空白|点击任意处|获得奖励|获得以下",
+        "roi": [300, 180, 0, 520],
+        "expected": "点击空白|点击任意处|获得奖励|获得以下|获得物品",
         "action": "Click",
         "target": [640, 660, 40, 20],
         "post_delay": 1000
@@ -291,7 +291,7 @@
     },
     "SP_EscMenu_FromMainWorld": {
         "recognition": "OCR",
-        "roi": [1120, 665, 155, 45],
+        "roi": [960, 660, 0, 60],
         "expected": "功能轮盘",
         "action": "ClickKey",
         "key": 27,

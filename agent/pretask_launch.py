@@ -183,21 +183,111 @@ def spawn_detached(exe: Path) -> None:
     log(f"已通过 ShellExecuteW 拉起: {exe.name}")
 
 
+def _discover_from_mxu_config(kind: str) -> list[Path]:
+    """Read MXU's savedDevice.connectedProgramPath (if previously connected) to locate install dir."""
+    found: list[Path] = []
+    for cfg_path in (Path.cwd() / "config" / "mxu-MaaSP.json", Path(__file__).resolve().parent.parent / "mxu" / "config" / "mxu-MaaSP.json"):
+        if not cfg_path.is_file():
+            continue
+        try:
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for inst in data.get("instances", []):
+            prog = (inst.get("savedDevice") or {}).get("connectedProgramPath", "")
+            if not prog:
+                continue
+            p = Path(prog)
+            # Walk up to SilverPalaceLauncherCN root
+            for parent in [p.parent, *p.parents]:
+                if kind == "client":
+                    c = parent / "SilverPalaceClient.exe"
+                    if c.is_file():
+                        found.append(c)
+                else:
+                    if parent.name.lower().startswith("silverpalace") or (parent / "Silver Palace").exists():
+                        found.extend(sorted(parent.rglob("SilverPalaceLauncherCN.exe"), reverse=True))
+                        break
+    return found
+
+
+def _discover_from_registry_and_shortcuts(kind: str) -> list[Path]:
+    """Inspect Windows Uninstall registry & Desktop/Start Menu shortcuts for Silver Palace."""
+    found: list[Path] = []
+    try:
+        import winreg
+
+        reg_roots = [
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+        ]
+        for hive, sub in reg_roots:
+            try:
+                with winreg.OpenKey(hive, sub) as key:
+                    count = winreg.QueryInfoKey(key)[0]
+                    for i in range(count):
+                        try:
+                            name = winreg.EnumKey(key, i)
+                            with winreg.OpenKey(key, name) as sk:
+                                vals = {}
+                                for vn in ("DisplayName", "InstallLocation", "DisplayIcon"):
+                                    try:
+                                        vals[vn] = str(winreg.QueryValueEx(sk, vn)[0])
+                                    except OSError:
+                                        pass
+                                blob = " ".join(vals.values()).lower()
+                                if "silverpalace" in blob or "白银之城" in blob:
+                                    loc = vals.get("InstallLocation") or vals.get("DisplayIcon", "")
+                                    loc_path = Path(loc.split(",")[0].strip().strip('"'))
+                                    base = loc_path if loc_path.is_dir() else loc_path.parent
+                                    if base.exists():
+                                        if kind == "launcher":
+                                            found.extend(sorted(base.rglob("SilverPalaceLauncherCN.exe"), reverse=True))
+                                        else:
+                                            found.extend(sorted(base.rglob("SilverPalaceClient.exe"), reverse=True))
+                        except OSError:
+                            continue
+            except OSError:
+                continue
+    except Exception:
+        pass
+    return found
+
+
 def auto_find_exe(kind: str) -> Path | None:
     candidates: list[Path] = []
+    candidates.extend(_discover_from_mxu_config(kind))
+    candidates.extend(_discover_from_registry_and_shortcuts(kind))
+
+    common_rel_dirs = (
+        "SilverPalaceLauncherCN",
+        r"Games\SilverPalaceLauncherCN",
+        r"Game\SilverPalaceLauncherCN",
+        r"Program Files\SilverPalaceLauncherCN",
+        r"Program Files (x86)\SilverPalaceLauncherCN",
+    )
     if kind == "launcher":
         candidates.append(Path(DEFAULT_LAUNCHER))
-        for drive in ("C:", "D:", "E:", "F:"):
-            base = Path(f"{drive}\\Games\\SilverPalaceLauncherCN")
-            if base.exists():
-                candidates.extend(sorted(base.rglob("SilverPalaceLauncherCN.exe"), reverse=True))
+        for drive in ("C:", "D:", "E:", "F:", "G:", "H:"):
+            for rel in common_rel_dirs:
+                base = Path(f"{drive}\\{rel}")
+                if base.exists():
+                    candidates.extend(sorted(base.rglob("SilverPalaceLauncherCN.exe"), reverse=True))
     else:
         candidates.append(Path(DEFAULT_CLIENT))
-        for drive in ("C:", "D:", "E:", "F:"):
-            p = Path(f"{drive}\\Games\\SilverPalaceLauncherCN\\Silver Palace\\SilverPalaceClient.exe")
-            if p.exists():
-                candidates.append(p)
+        for drive in ("C:", "D:", "E:", "F:", "G:", "H:"):
+            for rel in common_rel_dirs:
+                p = Path(f"{drive}\\{rel}\\Silver Palace\\SilverPalaceClient.exe")
+                if p.exists():
+                    candidates.append(p)
+
+    seen: set[str] = set()
     for c in candidates:
+        key = str(c).lower()
+        if key in seen:
+            continue
+        seen.add(key)
         if c.is_file():
             return c
     return None
@@ -243,7 +333,7 @@ def click_start_in_launcher(launcher_hwnd: int, resource_dir: Path) -> bool:
             },
             "PreTask_ClickStart": {
                 "recognition": "OCR",
-                "roi": [880, 500, 380, 160],
+                "roi": [840, 500, 0, 160],
                 "expected": "开始游戏",
                 "action": "Click",
                 "post_delay": 2500,
@@ -336,6 +426,14 @@ def enter_main_world(
     auto_monthly_card: bool = True,
 ) -> bool:
     for attempt in range(3):
+        cw, ch = get_client_size(game_hwnd)
+        if cw > 0 and ch > 0:
+            ratio = cw / ch
+            if abs(ratio - 16.0 / 9.0) > 0.05:
+                log(
+                    f"检测到游戏窗口分辨率为 {cw}x{ch}（非 16:9，宽高比 {ratio:.2f}）；"
+                    "已启用宽容 ROI 适配，如遇到点位偏差建议在游戏设置中切换为 16:9 窗口模式。"
+                )
         log(f"正在处理登录标题页 / 着色器编译并进入大世界 (attempt {attempt + 1})...")
         restore_window(game_hwnd)
         time.sleep(0.8)
