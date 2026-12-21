@@ -39,6 +39,7 @@ _CONFIG_NODES: tuple[str, ...] = (
     "SP_Stamina_CfgBudget",
     "SP_Stamina_CfgDouble",
     "SP_Stamina_CfgAutoCombat",
+    "SP_Stamina_CfgFlashDefense",
 )
 
 
@@ -109,18 +110,22 @@ class SPStaminaDailyPrep(CustomAction):
         max_stamina = int(params.get("max_stamina", 240))
         prefer_double = bool(params.get("prefer_double", True))
         auto_combat = bool(params.get("auto_combat", True))
+        auto_parry = bool(params.get("auto_parry", True))
+        auto_dodge = bool(params.get("auto_dodge", True))
         fallback_unlocked = bool(params.get("fallback_unlocked", target == "auto"))
         max_runs = int(params.get("max_runs", 10))
 
         category, ordered_keys = build_ordered_dungeon_keys(raw_cat, target, fallback_unlocked)
         logger.info(
             "Start SP_StaminaDailyPrep: category=%s, target=%s, max_stamina=%d, "
-            "prefer_double=%s, auto_combat=%s, fallback=%s",
+            "prefer_double=%s, auto_combat=%s, auto_parry=%s, auto_dodge=%s, fallback=%s",
             category,
             target,
             max_stamina,
             prefer_double,
             auto_combat,
+            auto_parry,
+            auto_dodge,
             fallback_unlocked,
         )
 
@@ -205,7 +210,12 @@ class SPStaminaDailyPrep(CustomAction):
                 if resume_claim_first:
                     logger.info("Resuming directly at unclaimed reward beacon...")
                     resume_claim_first = False
-                elif not run_combat_until_finished(session, auto_combat=auto_combat):
+                elif not run_combat_until_finished(
+                    session,
+                    auto_combat=auto_combat,
+                    auto_parry=auto_parry,
+                    auto_dodge=auto_dodge,
+                ):
                     logger.warning("Combat did not finish cleanly; returning to Main World.")
                     session.ensure_main_world()
                     return CustomAction.RunResult(success=False)

@@ -41,6 +41,13 @@
             "auto_combat": true
         }
     },
+    "SP_Stamina_CfgFlashDefense": {
+        "desc": "高频视觉黄光化解与红光闪避开关配置节点（由 interface.json StaminaFlashDefense 选项覆写）",
+        "attach": {
+            "auto_parry": true,
+            "auto_dodge": true
+        }
+    },
     "SP_Stamina_RunDailyPrep": {
         "desc": "调用 Python AgentServer 执行自然精力校验、解锁副本传送、最高难度选择、自动战斗与奖励领取",
         "recognition": "DirectHit",
