@@ -77,6 +77,11 @@
 .\.venv\Scripts\python.exe tools/check_resource.py assets/resource
 ```
 
+### 更多文档
+- 用户常见问题：[docs/user/faq.md](docs/user/faq.md)
+- 项目架构与发版流程：[docs/develop/architecture.md](docs/develop/architecture.md) · [docs/develop/release.md](docs/develop/release.md)
+- AI Agent 分层开发指南：[AGENTS.md](AGENTS.md)
+
 ---
 
 ## 鸣谢与参考
