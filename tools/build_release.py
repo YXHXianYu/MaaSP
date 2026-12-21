@@ -2,12 +2,13 @@
 
 Output: dist/MaaSP-win-x86_64-<version>.zip
 
-Bundle layout (unzip anywhere and run mxu.exe as Administrator):
-  - mxu.exe
+Bundle layout (unzip anywhere and run MaaSP.exe as Administrator):
+  - MaaSP.exe
   - maafw/             (MaaFramework runtime DLLs & MaaAgentBinary)
   - resource/          (pipelines, templates, and ppocr_v6-small OCR models)
   - agent/             (Python AgentServer & PreTask scripts)
   - python/            (relocatable standalone Python 3.12 + maafw/cv2/numpy)
+  - config/            (default MXU config with minimizeToTray=true)
   - interface.json     (patched to use ./python/python.exe & portable auto-detect paths)
   - README.md, LICENSE
 """
@@ -78,12 +79,14 @@ def _should_skip_site_pkg(name: str) -> bool:
 
 def build_release(version: str) -> Path:
     mxu_dir = ROOT / "mxu"
-    mxu_exe = mxu_dir / "mxu.exe"
+    app_exe = mxu_dir / "MaaSP.exe"
+    if not app_exe.exists():
+        app_exe = mxu_dir / "mxu.exe"
     maafw_dir = mxu_dir / "maafw"
     ocr_dir = ROOT / "assets" / "resource" / "model" / "ocr"
 
     for req_path, label in (
-        (mxu_exe, "mxu/mxu.exe"),
+        (app_exe, "mxu/MaaSP.exe (or mxu/mxu.exe)"),
         (maafw_dir, "mxu/maafw"),
         (ocr_dir / "det.onnx", "OCR model det.onnx"),
         (ocr_dir / "rec.onnx", "OCR model rec.onnx"),
@@ -102,8 +105,21 @@ def build_release(version: str) -> Path:
         zip_path.unlink()
     stage_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"[1/6] Staging MXU & MaaFramework runtime -> {stage_dir}")
-    shutil.copy2(mxu_exe, stage_dir / "mxu.exe")
+    print(f"[1/6] Staging MaaSP.exe (MXU) & MaaFramework runtime -> {stage_dir}")
+    staged_exe = stage_dir / "MaaSP.exe"
+    shutil.copy2(app_exe, staged_exe)
+    ico_path = ROOT / "assets" / "resource" / "icon.ico"
+    rcedit_path = ROOT / "deps" / "tools" / "rcedit-x64.exe"
+    if ico_path.exists() and rcedit_path.exists():
+        res = subprocess.run(
+            [str(rcedit_path), str(staged_exe), "--set-icon", str(ico_path)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if res.returncode != 0:
+            raise RuntimeError(f"rcedit --set-icon failed: {res.stderr or res.stdout}")
+        print("  Embedded multi-size icon into MaaSP.exe")
     shutil.copytree(maafw_dir, stage_dir / "maafw", dirs_exist_ok=True)
 
     print("[2/6] Staging resources (pipelines, templates, OCR models)...")
@@ -171,6 +187,30 @@ def build_release(version: str) -> Path:
 
     with open(stage_dir / "interface.json", "w", encoding="utf-8") as f:
         jsonc.dump(iface, f, ensure_ascii=False, indent=4)
+
+    # Seed default MXU config so closing the window minimizes to system tray by default
+    cfg_dir = stage_dir / "config"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    default_mxu_cfg = {
+        "version": "1.0",
+        "instances": [],
+        "settings": {
+            "theme": "system",
+            "accentColor": "emerald",
+            "skinId": "default",
+            "skinReducedMotion": False,
+            "language": "system",
+            "confirmBeforeDelete": False,
+            "maxLogsPerInstance": 500,
+            "autoClearLogsOnLaunch": False,
+            "scheduledUpdateCheckEnabled": False,
+            "scheduledUpdateCheckTime": "08:00",
+            "minimizeToTray": True,
+            "helpImproveSoftware": True,
+        },
+    }
+    with open(cfg_dir / "mxu-MaaSP.json", "w", encoding="utf-8") as f:
+        jsonc.dump(default_mxu_cfg, f, ensure_ascii=False, indent=2)
 
     shutil.copy2(ROOT / "README.md", stage_dir / "README.md")
     shutil.copy2(ROOT / "LICENSE", stage_dir / "LICENSE")
