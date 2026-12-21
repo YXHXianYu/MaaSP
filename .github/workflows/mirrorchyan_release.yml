@@ -1,10 +1,3 @@
-# Mirror酱为第三方分发服务，新项目默认关闭
-# 待 Mirror酱 审核开通并在仓库 Secrets 配置 MirrorChyanUploadToken 后：
-#   1. 将下方 `if: false` 切换为 `if: ${{ github.repository_owner == 'YXHXianYu' }}`
-#   2. 取消 `release: types: [published]` 注释以在发版时自动同步
-#   3. 在 assets/interface.json 填写官方分配的 mirrorchyan_rid 与 mirrorchyan_multiplatform: true
-# https://mirrorchyan.com/
-
 name: mirrorchyan_release
 
 on:
@@ -14,14 +7,13 @@ on:
         description: "Release tag to sync (empty = latest release)"
         default: ""
         required: false
-  # release:
-  #   types: [published]
+  release:
+    types: [published]
 
 jobs:
   mirrorchyan:
-    runs-on: ubuntu-24.04
-    if: false
-    # if: ${{ github.repository_owner == 'YXHXianYu' }}
+    if: ${{ github.repository_owner == 'YXHXianYu' }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
