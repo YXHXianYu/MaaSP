@@ -84,6 +84,10 @@ if IS_WINDOWS:
     _user32.GetWindowTextW.restype = ctypes.c_int
     _user32.GetClientRect.argtypes = [ctypes.c_void_p, ctypes.POINTER(RECT)]
     _user32.GetClientRect.restype = ctypes.c_bool
+    _user32.GetWindowRect.argtypes = [ctypes.c_void_p, ctypes.POINTER(RECT)]
+    _user32.GetWindowRect.restype = ctypes.c_bool
+    _user32.SetCursorPos.argtypes = [ctypes.c_int, ctypes.c_int]
+    _user32.SetCursorPos.restype = ctypes.c_bool
     _user32.GetWindowThreadProcessId.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
     _user32.GetWindowThreadProcessId.restype = ctypes.c_ulong
     _user32.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
@@ -324,6 +328,21 @@ def focus_game_window() -> bool:
     return True
 
 
+def center_cursor_in_game_window() -> bool:
+    """Place the cursor at the center of the visible game window so relative mouse yaw works cleanly."""
+    if not IS_WINDOWS:
+        return False
+    hwnds = find_game_windows(require_visible=True)
+    if not hwnds:
+        return False
+    rect = RECT()
+    if not _user32.GetWindowRect(hwnds[0], ctypes.byref(rect)):
+        return False
+    cx = int((rect.left + rect.right) // 2)
+    cy = int((rect.top + rect.bottom) // 2)
+    return bool(_user32.SetCursorPos(cx, cy))
+
+
 def post_close(hwnd: int) -> bool:
     if not IS_WINDOWS or not hwnd:
         return False
@@ -355,7 +374,7 @@ def mouse_click_flag(down_flag: int, up_flag: int, hold_sec: float = 0.05) -> No
     send_mouse_input(0, 0, up_flag)
 
 
-def turn_camera_yaw(dx_total: int, steps: int = 10) -> None:
+def turn_camera_yaw(dx_total: int, steps: int = 10, step_delay: float = 0.012) -> None:
     if steps <= 0 or dx_total == 0:
         return
     step = int(round(dx_total / steps))
@@ -363,7 +382,8 @@ def turn_camera_yaw(dx_total: int, steps: int = 10) -> None:
         step = 1 if dx_total > 0 else -1
     for _ in range(steps):
         send_mouse_rel(step, 0)
-        time.sleep(0.012)
+        if step_delay > 0:
+            time.sleep(step_delay)
 
 
 def release_mouse_buttons() -> None:
