@@ -1,8 +1,3 @@
-# Mirror酱为第三方分发服务，新项目默认关闭
-# 待 Mirror酱 审核开通并在仓库 Secrets 配置 MirrorChyanUploadToken 后，
-# 将下方 `if: false` 切换为 `if: ${{ github.repository_owner == 'YXHXianYu' }}`
-# https://mirrorchyan.com/
-
 name: mirrorchyan_release_note
 
 on:
@@ -13,13 +8,12 @@ on:
         default: ""
         required: false
   release:
-    types: [edited]
+    types: [published, edited]
 
 jobs:
   mirrorchyan:
-    runs-on: ubuntu-24.04
-    if: false
-    # if: ${{ github.repository_owner == 'YXHXianYu' }}
+    if: ${{ github.repository_owner == 'YXHXianYu' }}
+    runs-on: ubuntu-latest
 
     steps:
       - id: uploading
