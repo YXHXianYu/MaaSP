@@ -41,4 +41,5 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File tools/sync_mxu.ps1
 - **洁净室规则（NEVER）**：参考其他开源项目仅限思路与 UI 交互流，严禁复制无开源协议的代码或提取外部图像资源；所有 Pipeline、Agent 与模板图均须自主编写与本机采集。
 - **隐私与仓库卫生（NEVER）**：所有提交进仓库的截图必须彻底打码遮挡游戏左下角 UID 与昵称；严禁提交 `mxu/`、`dist/`、`samples/`、`.venv/`、日志文件或 `assets/resource/model/ocr/` 大模型。
 - **验证诚实原则（ALWAYS）**：明确区分“静态校验通过”与“实机跑通”；未实机校准的功能须在 `interface.json` 默认关闭并标注 `待实机校准`。
+- **分支模型（ALWAYS）**：`main` 为日常开发分支（所有 PR 默认合入 `main`）；`release` 为发行分支，每次正式/公测发版时将 `main` 合入 `release` 并在 `release` 上打对应版本 tag（`vX.Y.Z` / `vX.Y.Z-beta.N`）。
 - **提交规范（ALWAYS）**：使用 Conventional Commits（`feat` / `fix` / `chore` / `docs` / `ci` 等），与 `.github/cliff.toml` 保持一致。

@@ -22,6 +22,7 @@
 2. **强制通过 `python -I` 双模式独立自检**：
    - `build_release.py` 必须在隔离环境分别验证 **AgentServer 模式** 与 **PreTask/Framework 模式**（必须拆分为两个子进程，否则 `MaaAgentServer` 与 `MaaFramework` 同进程加载会冲突）。
 3. **版本与自动化发版约定**：
+   - 双分支发版：先在 `main` 完成校验与版本号更新，再合并至 `release` 分支并在 `release` 上打对应版本 tag 推送发布。
    - 正式与公测版本号必须 `>= 1.0.0`（如 `v1.0.0-beta.1`、`v1.0.0`），否则 MXU 会按开发版跳过自动更新。
    - 压缩包命名严格遵循 `MaaSP-win-x86_64-<tag>.zip`，根目录直接包含 `MaaSP.exe` 与 `interface.json`（不套外层目录），以匹配 MXU 与 `.github/workflows/mirrorchyan_release.yml`。
    - 发版说明按 `.github/RELEASE_TEMPLATE.md` 编写，文末保留 Mirror酱 高速下载链接（`https://mirrorchyan.com/zh/projects?rid=MaaSP`）。
