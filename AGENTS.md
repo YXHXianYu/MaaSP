@@ -11,6 +11,7 @@
 | `assets/` | PI V2 接口定义 (`interface.json`)、7 套日常 Pipeline JSON 与局部模板图 | [assets/AGENTS.md](assets/AGENTS.md) |
 | `agent/` | Python 扩展：PreTask 启动器、AgentServer 入口、历练清体力与优雅关游戏 | [agent/AGENTS.md](agent/AGENTS.md) |
 | `tools/` | 本地 Schema/资源校验、MXU 同步、Win32 探测与 Windows 绿色便携包打包 | [tools/AGENTS.md](tools/AGENTS.md) |
+| `tests/` | 纯逻辑单元测试（精力解析、安全红线、路径回退、JSONC 与 Pipeline 静态图/16:10 ROI 校验） | — |
 | `docs/` | 面向用户的 FAQ、开发者架构/发版文档与脱敏实机截图 | [docs/AGENTS.md](docs/AGENTS.md) |
 | `.github/` | CI 校验 (`check.yml`)、云端构建 (`install.yml`)、Mirror酱 同步与 Release 模板 | [docs/develop/release.md](docs/develop/release.md) |
 | `deps/tools/` | MaaFramework 官方 JSON Schema（由 `sync_schema_files.yml` 定时同步，勿手改） | — |
@@ -26,11 +27,13 @@
 # 2. MaaFramework 资源包加载校验
 .\.venv\Scripts\python.exe tools/check_resource.py assets/resource
 
-# 3. 同步至本地 mxu/ 运行目录（若 MaaSP.exe 正在运行，需重启生效）
+# 3. Python 代码检查与单元测试
+.\.venv\Scripts\ruff.exe check agent tools tests
+.\.venv\Scripts\pytest.exe
+
+# 4. 同步至本地 mxu/ 运行目录（若 MaaSP.exe 正在运行，需重启生效）
 pwsh -NoProfile -ExecutionPolicy Bypass -File tools/sync_mxu.ps1
 ```
-
-Python 语法快速自检：`.\.venv\Scripts\python.exe -m py_compile agent/*.py tools/*.py`
 
 ## 全局硬红线（ALWAYS / NEVER）
 

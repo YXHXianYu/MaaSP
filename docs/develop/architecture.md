@@ -13,10 +13,11 @@ MaaSP 基于 [MaaFramework](https://github.com/MaaXYZ/MaaFramework)（Project In
        ▼                 ▼
 声明式规则层          Python 扩展层
 assets/resource/      agent/
-├─ pipeline/*.json    ├─ pretask_launch.py  (连接前：WMI 启动、热更重启、过标题页)
+├─ pipeline/*.json    ├─ pretask_launch.py  (连接前：WMI 启动、自动寻路与回退、热更重启)
 ├─ image/             ├─ main.py            (AgentServer 注册入口)
-└─ model/ocr/         ├─ sp_stamina.py      (历练 16 本：选难/战斗/信标追踪/重传自愈)
-                      └─ sp_close.py        (Win32 WM_CLOSE 优雅退出客户端)
+└─ model/ocr/         ├─ stamina/           (历练 16 本：catalog/session/navigation/combat/action)
+                      ├─ sp_close.py        (Win32 WM_CLOSE 优雅退出客户端)
+                      └─ win32_utils.py     (64 位安全 Win32 句柄/进程/SendInput 共享层)
 ```
 
 ## 关键设计约定

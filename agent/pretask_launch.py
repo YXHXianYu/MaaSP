@@ -14,7 +14,6 @@ Handles all 4 initial states reliably:
 
 from __future__ import annotations
 
-import ctypes
 import json
 import subprocess
 import sys
@@ -28,24 +27,31 @@ from maa.resource import Resource
 from maa.tasker import Tasker
 from maa.toolkit import Toolkit
 
+_AGENT_DIR = str(Path(__file__).resolve().parent)
+if _AGENT_DIR not in sys.path:
+    sys.path.insert(0, _AGENT_DIR)
+
+from log_utils import get_logger  # noqa: E402
+from win32_utils import (  # noqa: E402
+    find_game_windows,
+    find_launcher_windows,
+    get_client_size,
+    get_window_pid,
+    is_pid_alive,
+    restore_window,
+    shell_execute_open,
+)
 
 LAUNCHER_SETTLE_SEC = 4.0
 GAME_SETTLE_SEC = 4.0
 LAUNCHER_TIMEOUT_SEC = 45
 GAME_TIMEOUT_SEC = 120
 
-
-class RECT(ctypes.Structure):
-    _fields_ = [
-        ("left", ctypes.c_long),
-        ("top", ctypes.c_long),
-        ("right", ctypes.c_long),
-        ("bottom", ctypes.c_long),
-    ]
+logger = get_logger("PreTask")
 
 
 def log(msg: str) -> None:
-    print(f"[MaaSP-PreTask] {msg}", flush=True)
+    logger.info("%s", msg)
 
 
 def parse_options(argv: list[str]) -> dict[str, Any]:
@@ -59,72 +65,22 @@ def parse_options(argv: list[str]) -> dict[str, Any]:
     return {}
 
 
-def get_client_size(hwnd: int) -> tuple[int, int]:
-    r = RECT()
-    ctypes.windll.user32.GetClientRect(hwnd, ctypes.byref(r))
-    return (r.right - r.left, r.bottom - r.top)
-
-
-def is_visible(hwnd: int) -> bool:
-    return bool(ctypes.windll.user32.IsWindowVisible(hwnd))
-
-
-def get_window_pid(hwnd: int) -> int:
-    pid = ctypes.c_ulong(0)
-    ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-    return int(pid.value)
-
-
-def is_pid_alive(pid: int) -> bool:
-    if pid <= 0:
-        return False
-    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-    STILL_ACTIVE = 259
-    handle = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
-    if not handle:
-        return False
-    try:
-        code = ctypes.c_ulong(0)
-        if ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
-            return int(code.value) == STILL_ACTIVE
-        return False
-    finally:
-        ctypes.windll.kernel32.CloseHandle(handle)
-
-
 def find_game_window() -> int | None:
-    for w in Toolkit.find_desktop_windows():
-        cls = w.class_name or ""
-        title = w.window_name or ""
-        if cls == "UnrealWindow" and "SilverPalace" in title:
-            cw, ch = get_client_size(w.hwnd)
-            if is_visible(w.hwnd) and cw >= 300 and ch >= 200:
-                return w.hwnd
+    for hwnd in find_game_windows(require_visible=True):
+        cw, ch = get_client_size(hwnd)
+        if cw >= 300 and ch >= 200:
+            return hwnd
     return None
 
 
 def find_launcher_window(require_visible: bool = False) -> int | None:
-    for w in Toolkit.find_desktop_windows():
-        cls = w.class_name or ""
-        title = w.window_name or ""
-        if cls.startswith("Qt") and title.strip() == "白银之城":
-            if require_visible:
-                cw, ch = get_client_size(w.hwnd)
-                if not (is_visible(w.hwnd) and cw >= 400 and ch >= 300):
-                    continue
-            return w.hwnd
+    for hwnd in find_launcher_windows(require_visible=require_visible):
+        if require_visible:
+            cw, ch = get_client_size(hwnd)
+            if not (cw >= 400 and ch >= 300):
+                continue
+        return hwnd
     return None
-
-
-def restore_window(hwnd: int) -> None:
-    user32 = ctypes.windll.user32
-    SW_RESTORE = 9
-    SW_SHOW = 5
-    if user32.IsIconic(hwnd):
-        user32.ShowWindow(hwnd, SW_RESTORE)
-    elif not user32.IsWindowVisible(hwnd):
-        user32.ShowWindow(hwnd, SW_SHOW)
-    user32.SetForegroundWindow(hwnd)
 
 
 def spawn_detached(exe: Path) -> None:
@@ -173,9 +129,7 @@ def spawn_detached(exe: Path) -> None:
     except OSError:
         pass
 
-    ret = ctypes.windll.shell32.ShellExecuteW(None, "open", exe_str, None, cwd_str, 1)
-    if ret <= 32:
-        raise RuntimeError(f"ShellExecuteW failed with code {ret} for {exe_str}")
+    shell_execute_open(exe)
     log(f"已通过 ShellExecuteW 拉起: {exe.name}")
 
 
@@ -267,14 +221,12 @@ def auto_find_exe(kind: str) -> Path | None:
         r"Program Files (x86)\SilverPalaceLauncherCN",
     )
     if kind == "launcher":
-        candidates.append(Path(DEFAULT_LAUNCHER))
         for drive in ("C:", "D:", "E:", "F:", "G:", "H:"):
             for rel in common_rel_dirs:
                 base = Path(f"{drive}\\{rel}")
                 if base.exists():
                     candidates.extend(sorted(base.rglob("SilverPalaceLauncherCN.exe"), reverse=True))
     else:
-        candidates.append(Path(DEFAULT_CLIENT))
         for drive in ("C:", "D:", "E:", "F:", "G:", "H:"):
             for rel in common_rel_dirs:
                 p = Path(f"{drive}\\{rel}\\Silver Palace\\SilverPalaceClient.exe")
