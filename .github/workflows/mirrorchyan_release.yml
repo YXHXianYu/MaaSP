@@ -1,5 +1,8 @@
 # Mirror酱为第三方分发服务，新项目默认关闭
-# 若有需要请联系 Mirror酱 开通，直接自行开启是无法使用的
+# 待 Mirror酱 审核开通并在仓库 Secrets 配置 MirrorChyanUploadToken 后：
+#   1. 将下方 `if: false` 切换为 `if: ${{ github.repository_owner == 'YXHXianYu' }}`
+#   2. 取消 `release: types: [published]` 注释以在发版时自动同步
+#   3. 在 assets/interface.json 填写官方分配的 mirrorchyan_rid 与 mirrorchyan_multiplatform: true
 # https://mirrorchyan.com/
 
 name: mirrorchyan_release
@@ -8,36 +11,34 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        default: ''
+        description: "Release tag to sync (empty = latest release)"
+        default: ""
         required: false
-#   release:
-#     types: [published]
+  # release:
+  #   types: [published]
 
 jobs:
   mirrorchyan:
     runs-on: ubuntu-24.04
-    # Mirror酱为第三方分发服务，新项目默认关闭
-    # 若有需要请联系 Mirror酱 开通，直接自行开启是无法使用的
-    # https://mirrorchyan.com/
     if: false
-    # if: ${{ github.repository_owner == 'MaaXYZ' }}
+    # if: ${{ github.repository_owner == 'YXHXianYu' }}
     strategy:
       fail-fast: false
       matrix:
-        os: [win, macos, linux]
-        arch: [aarch64, x86_64]
+        os: [win]
+        arch: [x86_64]
     steps:
       - uses: MirrorChyan/uploading-action@v1
         with:
           filetype: latest-release
-          filename: ${{ format('MaaXXX-{0}-{1}-*', matrix.os, matrix.arch) }}
-          mirrorchyan_rid: MaaXXX
-          tag: ${{ inputs.tag }}
+          filename: ${{ format('MaaSP-{0}-{1}-*', matrix.os, matrix.arch) }}
+          mirrorchyan_rid: MaaSP
+          tag: ${{ inputs.tag || github.event.release.tag_name }}
 
           os: ${{ matrix.os }}
           arch: ${{ matrix.arch }}
 
-          owner: MaaXYZ
-          repo: MaaXXX
+          owner: YXHXianYu
+          repo: MaaSP
           github_token: ${{ secrets.GITHUB_TOKEN }}
           upload_token: ${{ secrets.MirrorChyanUploadToken }}

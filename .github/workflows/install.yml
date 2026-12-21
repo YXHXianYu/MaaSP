@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.3.1)"
+        description: "Release tag (e.g. v1.0.0)"
         required: false
         default: ""
 
@@ -28,7 +28,8 @@ jobs:
         run: |
           $tag = "${{ inputs.tag }}"
           if (-not $tag) {
-            $tag = "v0.3.1-ci.$(git rev-parse --short HEAD)"
+            $baseVer = (Select-String -Path "assets/interface.json" -Pattern '"version"\s*:\s*"([^"]+)"').Matches[0].Groups[1].Value.TrimStart('v')
+            $tag = "v$baseVer-ci.$(git rev-parse --short HEAD)"
           }
           $maafw = (gh api repos/MaaXYZ/MaaFramework/releases | ConvertFrom-Json | Where-Object { -not $_.draft } | Select-Object -First 1).tag_name
           $mxu = (gh api repos/MistEO/MXU/releases | ConvertFrom-Json | Where-Object { -not $_.draft } | Select-Object -First 1).tag_name

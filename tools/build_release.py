@@ -8,9 +8,11 @@ Bundle layout (unzip anywhere and run MaaSP.exe as Administrator):
   - resource/          (pipelines, templates, and ppocr_v6-small OCR models)
   - agent/             (Python AgentServer & PreTask scripts)
   - python/            (relocatable standalone Python 3.12 + maafw/cv2/numpy)
-  - config/            (default MXU config with minimizeToTray=true)
   - interface.json     (patched to use ./python/python.exe & portable auto-detect paths)
   - README.md, LICENSE
+
+Note: config/ is intentionally excluded from release archives so MXU
+in-place auto-updates never overwrite existing user settings/presets.
 """
 
 from __future__ import annotations
@@ -187,30 +189,6 @@ def build_release(version: str) -> Path:
 
     with open(stage_dir / "interface.json", "w", encoding="utf-8") as f:
         jsonc.dump(iface, f, ensure_ascii=False, indent=4)
-
-    # Seed default MXU config so closing the window minimizes to system tray by default
-    cfg_dir = stage_dir / "config"
-    cfg_dir.mkdir(parents=True, exist_ok=True)
-    default_mxu_cfg = {
-        "version": "1.0",
-        "instances": [],
-        "settings": {
-            "theme": "system",
-            "accentColor": "emerald",
-            "skinId": "default",
-            "skinReducedMotion": False,
-            "language": "system",
-            "confirmBeforeDelete": False,
-            "maxLogsPerInstance": 500,
-            "autoClearLogsOnLaunch": False,
-            "scheduledUpdateCheckEnabled": False,
-            "scheduledUpdateCheckTime": "08:00",
-            "minimizeToTray": True,
-            "helpImproveSoftware": True,
-        },
-    }
-    with open(cfg_dir / "mxu-MaaSP.json", "w", encoding="utf-8") as f:
-        jsonc.dump(default_mxu_cfg, f, ensure_ascii=False, indent=2)
 
     shutil.copy2(ROOT / "README.md", stage_dir / "README.md")
     shutil.copy2(ROOT / "LICENSE", stage_dir / "LICENSE")

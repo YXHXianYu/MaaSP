@@ -56,7 +56,7 @@
 ### 环境要求
 - Windows 10 / 11（64 位），以**管理员权限**运行 MXU（与游戏客户端权限保持一致）。
 - 《白银之城》简体中文 PC 客户端，建议 **16:9 分辨率**（实机测试：`2048×1152` / `1920×1080`，已兼容常见 16:10 屏幕）与默认键位。
-- **普通用户**：直接前往 [Releases](https://github.com/YXHXianYu/MaaSP/releases) 下载 `MaaSP-win-x86_64-v*.zip` 绿色便携包（内置 MXU、独立 Python 3.12 运行时与 OCR 模型），解压到无中文路径后右键管理员运行 `MaaSP.exe` 即可（关闭窗口默认最小化到系统托盘后台常驻）。
+- **普通用户**：直接前往 [Releases](https://github.com/YXHXianYu/MaaSP/releases) 下载 `MaaSP-win-x86_64-v*.zip` 绿色便携包（内置 MXU、独立 Python 3.12 运行时与 OCR 模型），解压到无中文路径后右键管理员运行 `MaaSP.exe` 即可（可在设置中开启「关闭时最小化到托盘」后台常驻）。
 - **源码开发**：Python 3.12 + 虚拟环境 `.venv`（安装 `maafw`、`opencv-python-headless`、`pillow`、`numpy`），并在 `assets/resource/model/ocr/` 放置 MaaFramework 官方 `ppocr_v6-small` OCR 模型。
 
 ### 运行步骤
