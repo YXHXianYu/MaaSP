@@ -15,6 +15,7 @@ Handles all 4 initial states reliably:
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import time
@@ -39,6 +40,7 @@ from win32_utils import (  # noqa: E402
     get_window_pid,
     has_active_monitor,
     is_admin,
+    is_iconic,
     is_pid_alive,
     is_uipi_blocked,
     restore_window,
@@ -51,7 +53,7 @@ GAME_SETTLE_SEC = 4.0
 LAUNCHER_TIMEOUT_SEC = 45
 GAME_TIMEOUT_SEC = 120
 LAUNCHER_CLICK_MAX_ATTEMPTS = 3
-LAUNCHER_CLICK_VERIFY_SEC = 6.0
+LAUNCHER_CLICK_VERIFY_SEC = 10.0
 
 logger = get_logger("PreTask")
 
@@ -105,7 +107,7 @@ def is_frame_blank(img: Any) -> bool:
 
 
 def _save_error_frame(img: Any, prefix: str) -> Path | None:
-    """Best-effort save of a diagnostic screenshot to debug/on_error/."""
+    """Best-effort Unicode-safe save of a diagnostic screenshot to debug/on_error/."""
     if img is None or is_frame_blank(img):
         return None
     out_dir = Path.cwd() / "debug" / "on_error"
@@ -116,7 +118,9 @@ def _save_error_frame(img: Any, prefix: str) -> Path | None:
         try:
             import cv2  # type: ignore[import-not-found]
 
-            if cv2.imwrite(str(out_path), img):
+            ok, buf = cv2.imencode(".png", img)
+            if ok:
+                out_path.write_bytes(buf.tobytes())
                 return out_path
         except Exception:
             pass
@@ -159,7 +163,30 @@ def find_launcher_window(require_visible: bool = False) -> int | None:
     if not candidates:
         return None
     largest = select_largest_window(candidates, min_w=1, min_h=1)
-    return largest or candidates[0]
+    if largest:
+        return largest
+    for hwnd in candidates:
+        if is_iconic(hwnd):
+            return hwnd
+    return candidates[0]
+
+
+def restore_minimized_game_window(exclude_pid: int = 0) -> int | None:
+    """Restore a minimized SilverPalace game window if one exists, checking UIPI first."""
+    for hwnd in find_game_windows(require_visible=False):
+        pid = get_window_pid(hwnd)
+        if exclude_pid and pid == exclude_pid:
+            continue
+        if is_iconic(hwnd) or get_client_size(hwnd) == (0, 0):
+            if not check_privilege_for_window(hwnd, "《白银之城》游戏客户端"):
+                return -1
+            log(f"检测到《白银之城》游戏窗口已最小化 (HWND={hex(hwnd)}, PID={pid})，正在还原...")
+            restore_window(hwnd)
+            time.sleep(1.0)
+            restored = find_game_window()
+            if restored and (not exclude_pid or get_window_pid(restored) != exclude_pid):
+                return restored
+    return None
 
 
 def spawn_detached(exe: Path) -> None:
@@ -184,6 +211,7 @@ def spawn_detached(exe: Path) -> None:
             capture_output=True,
             text=True,
             timeout=15,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         if r.returncode == 0:
             log(f"已通过 WMI Win32_Process 独立拉起: {exe.name}")
@@ -212,11 +240,20 @@ def spawn_detached(exe: Path) -> None:
     log(f"已通过 ShellExecuteW 拉起: {exe.name}")
 
 
+def _version_sort_key(path: Path) -> tuple[tuple[int, ...], str]:
+    nums = tuple(int(x) for x in re.findall(r"\d+", str(path)))
+    return nums, str(path).lower()
+
+
 def _find_launcher_exes_in_dir(base: Path) -> list[Path]:
-    """Find CN or Global Silver Palace launcher executables under `base` (newest version first)."""
+    """Find CN or Global Silver Palace launcher executables under `base` (newest numeric version first)."""
     if not base.exists():
         return []
-    return sorted(base.rglob("SilverPalaceLauncher*.exe"), reverse=True)
+    hits = sorted(base.rglob("SilverPalaceLauncher*.exe"), key=_version_sort_key, reverse=True)
+    if hits:
+        return hits
+    fallback = base / "Launcher.exe"
+    return [fallback] if fallback.is_file() else []
 
 
 def _discover_from_mxu_config(kind: str) -> list[Path]:
@@ -294,9 +331,19 @@ def _discover_from_registry_and_shortcuts(kind: str) -> list[Path]:
                                     base = loc_path if loc_path.is_dir() else loc_path.parent
                                     if base.exists():
                                         if kind == "launcher":
-                                            found.extend(_find_launcher_exes_in_dir(base))
+                                            hits = _find_launcher_exes_in_dir(base)
+                                            if not hits and base.parent.exists():
+                                                hits = _find_launcher_exes_in_dir(base.parent)
+                                            found.extend(hits)
                                         else:
-                                            found.extend(sorted(base.rglob("SilverPalaceClient.exe"), reverse=True))
+                                            hits = sorted(base.rglob("SilverPalaceClient.exe"), key=_version_sort_key, reverse=True)
+                                            if not hits and base.parent.exists():
+                                                hits = sorted(
+                                                    base.parent.rglob("SilverPalaceClient.exe"),
+                                                    key=_version_sort_key,
+                                                    reverse=True,
+                                                )
+                                            found.extend(hits)
                         except OSError:
                             continue
             except OSError:
@@ -316,6 +363,7 @@ def auto_find_exe(kind: str) -> Path | None:
         "SilverPalaceLauncherGlobal",
         "SilverPalaceLauncher",
         "Silver Palace",
+        "Silver Palace Global",
     )
     prefixes = ("", "Games\\", "Game\\", "Program Files\\", "Program Files (x86)\\")
     common_rel_dirs = tuple(f"{prefix}{dname}" for prefix in prefixes for dname in dir_names)
@@ -346,7 +394,7 @@ def auto_find_exe(kind: str) -> Path | None:
     return None
 
 
-def build_launcher_flow_override(timeout_ms: int = 180000) -> dict[str, Any]:
+def build_launcher_flow_override(timeout_ms: int = 30000) -> dict[str, Any]:
     """Build PreTask launcher pipeline override with smart waiting for updates & manual login."""
     return {
         "PreTask_LauncherFlow": {
@@ -354,6 +402,7 @@ def build_launcher_flow_override(timeout_ms: int = 180000) -> dict[str, Any]:
             "action": "DoNothing",
             "timeout": timeout_ms,
             "next": [
+                "PreTask_LauncherRunning",
                 "PreTask_ClickStart",
                 "[JumpBack]PreTask_ClickUpdate",
                 "[JumpBack]PreTask_WaitDownloading",
@@ -362,24 +411,31 @@ def build_launcher_flow_override(timeout_ms: int = 180000) -> dict[str, Any]:
                 "PreTask_ClickStart_FullWindow",
             ],
         },
+        "PreTask_LauncherRunning": {
+            "recognition": "OCR",
+            "roi": [840, 500, 0, 220],
+            "expected": "游戏中|运行中|启动中|遊戲中|啟動中|Running|RUNNING|Launching|LAUNCHING|In Game|IN GAME",
+            "action": "DoNothing",
+            "post_delay": 1000,
+        },
         "PreTask_ClickStart": {
             "recognition": "OCR",
-            "roi": [840, 500, 0, 160],
-            "expected": "开始游戏|開始遊戲|Start Game|Launch",
+            "roi": [840, 500, 0, 220],
+            "expected": "开始游戏|開始遊戲|Start Game|START GAME|^(?:Launch|LAUNCH)$",
             "action": "Click",
             "post_delay": 2500,
         },
         "PreTask_ClickStart_FullWindow": {
             "recognition": "OCR",
             "roi": [0, 0, 0, 0],
-            "expected": "开始游戏|開始遊戲|Start Game|Launch",
+            "expected": "开始游戏|開始遊戲|Start Game|START GAME|^(?:Launch|LAUNCH)$",
             "action": "Click",
             "post_delay": 2500,
         },
         "PreTask_ClickUpdate": {
             "recognition": "OCR",
-            "roi": [840, 500, 0, 160],
-            "expected": "更新游戏|立即更新|获取游戏|更新遊戲|Update",
+            "roi": [840, 500, 0, 220],
+            "expected": "更新游戏|立即更新|获取游戏|更新遊戲|Update|UPDATE",
             "action": "Click",
             "post_delay": 3000,
             "max_hit": 2,
@@ -407,7 +463,7 @@ def build_launcher_flow_override(timeout_ms: int = 180000) -> dict[str, Any]:
         "PreTask_DismissLauncherError": {
             "recognition": "OCR",
             "roi": [420, 320, 440, 220],
-            "expected": "确认|确定|重试|確認|確定|重試|Confirm|Retry|OK",
+            "expected": "确认|确定|重试|確認|確定|重試|Confirm|Retry",
             "action": "Click",
             "post_delay": 2000,
             "max_hit": 2,
@@ -458,12 +514,14 @@ def verify_launcher_click_triggered(
     launcher_hwnd: int,
     timeout_sec: float = LAUNCHER_CLICK_VERIFY_SEC,
 ) -> bool:
-    """Confirm that clicking '开始游戏' actually launched the game or hid/closed the launcher."""
+    """Confirm that clicking '开始游戏' actually launched the game or minimized/hid the launcher."""
     deadline = time.time() + timeout_sec
     while time.time() < deadline:
-        if find_game_window():
+        if find_game_window() or find_game_windows(require_visible=False):
             return True
         if launcher_hwnd not in find_launcher_windows(require_visible=True):
+            return True
+        if is_iconic(launcher_hwnd) or get_client_size(launcher_hwnd) == (0, 0):
             return True
         time.sleep(0.5)
     return False
@@ -495,13 +553,21 @@ def click_start_in_launcher(launcher_hwnd: int, resource_dir: Path) -> bool:
         error_ui("Tasker 初始化失败")
         return False
 
+    ever_ocr_clicked = False
     for attempt in range(1, LAUNCHER_CLICK_MAX_ATTEMPTS + 1):
         if attempt > 1:
             restore_window(launcher_hwnd)
             time.sleep(1.0)
-        timeout_ms = 180000 if attempt == 1 else 20000
+        timeout_ms = 30000 if attempt == 1 else 12000
         log(f"正在识别启动器中的「开始游戏」或「更新 / 登录」状态 (attempt {attempt}/{LAUNCHER_CLICK_MAX_ATTEMPTS})...")
         detail = tasker.post_task("PreTask_LauncherFlow", build_launcher_flow_override(timeout_ms=timeout_ms)).wait().get()
+
+        already_running = bool(
+            detail and any(n.name == "PreTask_LauncherRunning" and n.completed for n in detail.nodes)
+        )
+        if already_running:
+            log("检测到启动器已处于「启动中 / 游戏中」状态，直接等待游戏窗口就绪...")
+            return True
 
         hit = bool(
             detail
@@ -511,6 +577,7 @@ def click_start_in_launcher(launcher_hwnd: int, resource_dir: Path) -> bool:
             )
         )
         if hit:
+            ever_ocr_clicked = True
             log("已点击启动器「开始游戏」，校验游戏是否拉起...")
             clicked = True
         else:
@@ -524,6 +591,10 @@ def click_start_in_launcher(launcher_hwnd: int, resource_dir: Path) -> bool:
             if saw_wait_state:
                 warn_ui("启动器仍处于下载更新或等待手动登录状态，跳过盲点回退以防误触")
                 return False
+
+            if ever_ocr_clicked:
+                log("上一轮已通过 OCR 点击「开始游戏」且按钮已消失，视为启动器正在拉起游戏，转入等待游戏窗口...")
+                return True
 
             cw, ch = get_client_size(launcher_hwnd)
             norm_w = round(720 * cw / ch) if cw > 0 and ch > 0 else 1280
@@ -563,6 +634,11 @@ def wait_for_game_window(timeout_sec: int = GAME_TIMEOUT_SEC, exclude_pid: int =
     deadline = time.time() + timeout_sec
     while time.time() < deadline:
         hwnd = find_game_window()
+        if not hwnd:
+            restored = restore_minimized_game_window(exclude_pid=exclude_pid)
+            if restored == -1:
+                return None
+            hwnd = restored
         if hwnd:
             pid = get_window_pid(hwnd)
             if exclude_pid and pid == exclude_pid:
@@ -597,13 +673,19 @@ def launch_game_window(opts: dict[str, Any], resource_dir: Path) -> int | None:
             log(f"未找到游戏客户端可执行文件（SilverPalaceClient.exe），已配置路径: {raw_path or '(空)'}")
             return None
         log(f"直接启动游戏客户端: {exe}")
-        spawn_detached(exe)
+        try:
+            spawn_detached(exe)
+        except Exception as e:
+            error_ui(f"拉起游戏客户端失败（如取消了 UAC 提权请重新运行）: {e}")
+            return None
         return wait_for_game_window(GAME_TIMEOUT_SEC)
 
     launcher_hwnd = find_launcher_window(require_visible=True)
     if not launcher_hwnd:
         minimized_hwnd = find_launcher_window(require_visible=False)
         if minimized_hwnd:
+            if not check_privilege_for_window(minimized_hwnd, "官方启动器"):
+                return None
             log(f"检测到官方启动器已最小化/隐藏 (HWND={hex(minimized_hwnd)})，尝试还原窗口...")
             restore_window(minimized_hwnd)
             time.sleep(1.5)
@@ -617,7 +699,11 @@ def launch_game_window(opts: dict[str, Any], resource_dir: Path) -> int | None:
             error_ui(f"未找到官方启动器（SilverPalaceLauncher*.exe），已配置路径: {raw_path or '(空)'}")
             return None
         log(f"正在拉起或唤出官方启动器: {exe}")
-        spawn_detached(exe)
+        try:
+            spawn_detached(exe)
+        except Exception as e:
+            error_ui(f"拉起官方启动器失败（如取消了 UAC 提权请重新运行）: {e}")
+            return None
         deadline = time.time() + LAUNCHER_TIMEOUT_SEC
         while time.time() < deadline:
             launcher_hwnd = find_launcher_window(require_visible=True)
@@ -785,6 +871,13 @@ def enter_main_world(
             log("已成功进入游戏大世界 / 主菜单，交由 MXU 执行日常任务！")
             return True
 
+        if attempt < 2 and get_client_size(game_hwnd) == (0, 0):
+            log("检测到游戏窗口句柄已失效或重建，尝试重新等待游戏窗口...")
+            refreshed_hwnd = wait_for_game_window(15)
+            if refreshed_hwnd:
+                game_hwnd = refreshed_hwnd
+                continue
+
         log("等待进入大世界超时（如停留在账号登录或验证码页请手动完成）")
         return False
     return False
@@ -814,6 +907,11 @@ def main() -> int:
 
     auto_monthly = str(opts.get("AutoMonthlyCard", "Yes")).lower() in ("yes", "y", "true", "1")
     game_hwnd = find_game_window()
+    if not game_hwnd:
+        restored = restore_minimized_game_window()
+        if restored == -1:
+            return 1
+        game_hwnd = restored
 
     if not game_hwnd:
         game_hwnd = launch_game_window(opts, resource_dir)

@@ -254,4 +254,119 @@ def test_discover_global_launcher_from_mxu_config(tmp_path: Path, monkeypatch) -
 
     monkeypatch.chdir(tmp_path)
     assert launcher_exe in pretask_launch._discover_from_mxu_config("launcher")
-    assert "Start Game" in pretask_launch.build_launcher_flow_override()["PreTask_ClickStart"]["expected"]
+    launcher_ov = pretask_launch.build_launcher_flow_override()
+    assert "Start Game" in launcher_ov["PreTask_ClickStart"]["expected"]
+    assert "PreTask_LauncherRunning" in launcher_ov
+    assert "OK" not in launcher_ov["PreTask_DismissLauncherError"]["expected"].split("|")
+
+
+def test_find_launcher_exes_falls_back_to_root_launcher_exe(tmp_path: Path) -> None:
+    root = tmp_path / "Silver Palace"
+    root.mkdir()
+    fallback = root / "Launcher.exe"
+    fallback.write_bytes(b"")
+    assert pretask_launch._find_launcher_exes_in_dir(root) == [fallback]
+
+
+def test_click_start_accepts_disappeared_button_after_ocr_click(monkeypatch, tmp_path: Path) -> None:
+    class _FakeNode:
+        def __init__(self, name: str, completed: bool = True) -> None:
+            self.name = name
+            self.completed = completed
+
+    class _FakeDetail:
+        def __init__(self, nodes) -> None:
+            self.nodes = nodes
+
+    class _FakeWaiter:
+        def __init__(self, succeeded: bool = True, value=None) -> None:
+            self.succeeded = succeeded
+            self._value = value
+
+        def wait(self):
+            return self
+
+        def get(self):
+            return self._value
+
+    class _FakeResource:
+        def post_bundle(self, path):
+            return _FakeWaiter(True)
+
+    blind_clicked = False
+
+    class _FakeCtrl:
+        def post_click(self, x: int, y: int):
+            nonlocal blind_clicked
+            blind_clicked = True
+            return _FakeWaiter(True)
+
+    results = iter([_FakeDetail([_FakeNode("PreTask_ClickStart", True)]), _FakeDetail([])])
+
+    class _FakeTasker:
+        inited = True
+
+        def bind(self, res, ctrl) -> None:
+            pass
+
+        def post_task(self, entry, override):
+            return _FakeWaiter(True, next(results))
+
+    monkeypatch.setattr(pretask_launch, "restore_window", lambda hwnd: None)
+    monkeypatch.setattr(pretask_launch.time, "sleep", lambda sec: None)
+    monkeypatch.setattr(pretask_launch, "check_privilege_for_window", lambda hwnd, label: True)
+    monkeypatch.setattr(pretask_launch, "get_client_size", lambda hwnd: (1280, 720))
+    monkeypatch.setattr(pretask_launch, "connect_launcher_controller", lambda hwnd: (_FakeCtrl(), "FramePool", None))
+    monkeypatch.setattr(pretask_launch, "Resource", _FakeResource)
+    monkeypatch.setattr(pretask_launch, "Tasker", _FakeTasker)
+    monkeypatch.setattr(pretask_launch, "verify_launcher_click_triggered", lambda hwnd: False)
+
+    assert pretask_launch.click_start_in_launcher(0x400, tmp_path) is True
+    assert blind_clicked is False
+
+
+def test_launcher_running_precedes_click_start_and_launch_is_anchored() -> None:
+    import re
+
+    ov = pretask_launch.build_launcher_flow_override()
+    next_list = ov["PreTask_LauncherFlow"]["next"]
+    assert next_list.index("PreTask_LauncherRunning") < next_list.index("PreTask_ClickStart")
+
+    start_re = re.compile(ov["PreTask_ClickStart"]["expected"])
+    assert start_re.search("开始游戏")
+    assert start_re.search("START GAME")
+    assert start_re.search("Launch")
+    assert start_re.search("LAUNCH")
+    assert not start_re.search("Launching")
+    assert not start_re.search("Silver Palace Launcher")
+    assert not start_re.search("Official Launch Event")
+
+    running_re = re.compile(ov["PreTask_LauncherRunning"]["expected"])
+    assert running_re.search("Launching")
+    assert running_re.search("IN GAME")
+    assert running_re.search("游戏中")
+
+
+def test_find_launcher_exes_sorts_versions_numerically(tmp_path: Path) -> None:
+    root = tmp_path / "SilverPalaceLauncherGlobal"
+    v9 = root / "1.2.9.0" / "SilverPalaceLauncherGlobal.exe"
+    v10 = root / "1.2.10.0" / "SilverPalaceLauncherGlobal.exe"
+    for p in (v9, v10):
+        p.parent.mkdir(parents=True)
+        p.write_bytes(b"")
+    assert pretask_launch._find_launcher_exes_in_dir(root) == [v10, v9]
+
+
+def test_save_error_frame_supports_non_ascii_path(tmp_path: Path, monkeypatch) -> None:
+    import numpy as np
+
+    cn_dir = tmp_path / "白银之城测试目录"
+    cn_dir.mkdir()
+    monkeypatch.chdir(cn_dir)
+
+    img = np.zeros((32, 32, 3), dtype=np.uint8)
+    img[:16, :, :] = 200
+    saved = pretask_launch._save_error_frame(img, "test_cn")
+    assert saved is not None
+    assert saved.is_file()
+    assert saved.read_bytes().startswith(b"\x89PNG")

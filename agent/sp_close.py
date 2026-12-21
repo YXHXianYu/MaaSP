@@ -110,6 +110,14 @@ class SPCloseGamePC(CustomAction):
 
         if close_launcher:
             launcher_hwnds = find_launcher_windows()
+            if any(is_uipi_blocked(h) for h in launcher_hwnds):
+                msg = (
+                    "⚠️ 权限不足（Windows UIPI 拦截）：当前 MaaSP.exe 未以管理员身份运行，"
+                    "无法关闭高权限官方启动器，已终止任务。请右键 MaaSP.exe →「以管理员身份运行」后重试！"
+                )
+                logger.error(msg)
+                emit_ui_notice(context, msg)
+                return CustomAction.RunResult(success=False)
             launcher_pids = sorted({pid for pid in (get_window_pid(h) for h in launcher_hwnds) if pid > 0})
             for hwnd in launcher_hwnds:
                 logger.info("发送 WM_CLOSE 关闭官方启动器窗口 (HWND=%s)...", hex(hwnd))
@@ -118,7 +126,11 @@ class SPCloseGamePC(CustomAction):
             for pid in launcher_pids:
                 if is_pid_alive(pid):
                     taskkill_pid(pid)
-            for image_name in ("SilverPalaceLauncherCN.exe", "SilverPalaceLauncherGlobal.exe"):
+            for image_name in (
+                "SilverPalaceLauncherCN.exe",
+                "SilverPalaceLauncherGlobal.exe",
+                "SilverPalaceLauncher.exe",
+            ):
                 taskkill_image(image_name)
             logger.info("已关闭官方启动器。")
 
