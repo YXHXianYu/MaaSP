@@ -94,35 +94,99 @@ def test_build_ordered_dungeon_keys_and_direct_override() -> None:
 
 
 def test_compute_beacon_yaw_step_scales_with_offset_and_damps_overshoot() -> None:
-    # Deadzone near center (1280px wide -> cx=640)
-    dx_dead, walk_dead, steps_dead = compute_beacon_yaw_step(660, 1280)
+    # Deadzone near center (1280px wide -> cx=640, ±29px)
+    dx_dead, walk_dead, steps_dead = compute_beacon_yaw_step(665, 1280)
     assert dx_dead == 0 and walk_dead is True and steps_dead == 0
 
-    # Fine zone walks while applying gentle turn
-    dx_fine, walk_fine, _ = compute_beacon_yaw_step(740, 1280)
-    assert 100 <= dx_fine <= 350 and walk_fine is True
+    # Narrow walk corridor (0.045 < |u| <= 0.10 -> ±29..±64px): walks while gently correcting
+    dx_fine, walk_fine, _ = compute_beacon_yaw_step(690, 1280)
+    assert 45 <= dx_fine <= 110 and walk_fine is True
 
-    # Mid zone stops walking and turns much faster than fine zone
-    dx_mid, walk_mid, _ = compute_beacon_yaw_step(860, 1280)
-    assert dx_mid > dx_fine * 2 and walk_mid is False
+    # Outside narrow corridor (|err| > 64px, e.g. +90px): strictly turns in place (should_walk=False)
+    dx_outside, walk_outside, _ = compute_beacon_yaw_step(730, 1280)
+    assert dx_outside >= 200 and walk_outside is False
+
+    # Mid zone turns much faster than narrow corridor, and does NOT falsely trigger HUD-clamp boost
+    dx_mid, walk_mid, _ = compute_beacon_yaw_step(750, 1280, prev_err=56)
+    assert 250 <= dx_mid <= 450 and walk_mid is False
 
     # Far edge turns aggressively; symmetric for left side
     dx_edge_r, walk_r, _ = compute_beacon_yaw_step(1200, 1280)
     dx_edge_l, walk_l, _ = compute_beacon_yaw_step(80, 1280)
-    assert dx_edge_r >= 1900 and walk_r is False
+    assert dx_edge_r >= 1800 and walk_r is False
     assert dx_edge_l == -dx_edge_r and walk_l is False
 
-    # Clamped HUD ellipse escalation: consecutive same-sign error that barely shrank boosts sweep
+    # Clamped HUD ellipse escalation (only at |u| >= 0.34 when error barely shrank)
     dx_clamped, walk_clamped, _ = compute_beacon_yaw_step(860, 1280, prev_err=215)
     assert dx_clamped >= 2200 and walk_clamped is False
 
     # Sign-flip overshoot damping halves the turn magnitude
-    dx_damped, _, _ = compute_beacon_yaw_step(860, 1280, prev_err=-180)
-    assert 0 < dx_damped < dx_mid
+    dx_mid_base, _, _ = compute_beacon_yaw_step(830, 1280)
+    dx_damped, _, _ = compute_beacon_yaw_step(830, 1280, prev_err=-180)
+    assert 0 < dx_damped < dx_mid_base
 
     # Behind camera (beacon clamped at bottom of screen) triggers rapid whip-turn
     dx_behind, walk_behind, _ = compute_beacon_yaw_step(620, 1280, beacon_y=540, screen_height=720)
     assert abs(dx_behind) >= 2500 and walk_behind is False
+
+
+def test_track_beacon_never_walks_outside_narrow_corridor_and_refocuses_on_stall(monkeypatch) -> None:
+    import stamina.combat as combat_mod
+
+    w_calls: list[float] = []
+    yaw_calls: list[int] = []
+    refocus_calls: list[int] = []
+
+    # Simulate stalled camera (same frame & bx=860 for 3 steps), then sudden centering (bx=645), then modal open
+    static_frame = np.full((720, 1280, 3), 40, dtype=np.uint8)
+    book_seq = iter([
+        (860, 140, 0.85),
+        (860, 140, 0.85),
+        (860, 140, 0.85),
+        (645, 140, 0.85),
+        (645, 140, 0.85),
+    ])
+    ocr_step = {"n": 0}
+
+    class _FakeSession:
+        stopping = False
+        book_tpl = np.zeros((10, 10, 3), dtype=np.uint8)
+
+        def grab(self):
+            return static_frame
+
+        def detect_reward_book(self, img):
+            return next(book_seq)
+
+        def ocr(self, img=None, roi=None):
+            ocr_step["n"] += 1
+            if ocr_step["n"] >= 3:
+                return [("可消耗精力", [400, 200, 100, 30], 0.99)]
+            return []
+
+        def hold_key(self, vk, sec):
+            w_calls.append(sec)
+
+        def press_key(self, vk, post_delay=0.0):
+            pass
+
+        def sleep(self, sec):
+            return True
+
+        def release_all_inputs(self):
+            pass
+
+    monkeypatch.setattr(combat_mod, "focus_game_window", lambda: refocus_calls.append(1) or True)
+    monkeypatch.setattr(combat_mod, "center_cursor_in_game_window", lambda: True)
+    monkeypatch.setattr(combat_mod, "turn_camera_yaw", lambda dx, steps=10, step_delay=0.012: yaw_calls.append(dx))
+
+    ok = combat_mod.track_and_open_reward_beacon(_FakeSession(), max_steps=10)
+    assert ok is True
+    # 3 large turns while bx=860, ZERO walks until bx entered ±64px corridor, and refocus triggered on stall!
+    assert len(yaw_calls) == 3
+    assert all(dx >= 850 for dx in yaw_calls)
+    assert len(w_calls) == 1 and w_calls[0] == 0.30
+    assert len(refocus_calls) >= 2
 
 
 def _make_synthetic_starburst(color_bgr: tuple[int, int, int], core_bgr: tuple[int, int, int]) -> np.ndarray:

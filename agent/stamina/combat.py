@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import time
 
+import cv2
 from log_utils import get_logger
 from win32_utils import (
     MOUSEEVENTF_LEFTDOWN,
@@ -44,23 +45,26 @@ def compute_beacon_yaw_step(
     *,
     beacon_y: int | None = None,
     screen_height: int = 720,
-    deadzone_ratio: float = 0.06,
-    walk_turn_ratio: float = 0.24,
+    deadzone_ratio: float = 0.045,
+    walk_turn_ratio: float = 0.10,
 ) -> tuple[int, bool, int]:
     """Compute physically calibrated camera yaw step `(dx, should_walk, steps)` from beacon x-offset.
 
-    Live UE5 Silver Palace calibration: ~3.75 mouse counts per 720p pixel, and off-axis reward
-    beacons clamp onto an inner HUD ellipse around |u| ≈ 0.35-0.40 (x ≈ 400..880 at 1280x720).
-    Therefore:
-      - Behind camera (beacon_y >= 65% screen height): immediate fast whip-turn (±2600 counts)
-        to swing the target in front of the camera without walking away.
-      - Deadzone (|u| <= 0.06, ±38px): zero yaw, walk straight W.
-      - Fine zone (0.06 < |u| < 0.24): proportional gain (~2.6 counts/px -> 110..420 counts)
-        while walking W so small offsets converge smoothly in 1 frame without overshooting.
-      - Mid / HUD-clamp zone (0.24 <= |u| < 0.55): strong turn (680..1850 counts); if `prev_err`
-        had the same sign and barely shrank (icon clamped on HUD ellipse), escalate to a wide
-        ~60-deg sweep (~2200 counts) so targets behind the camera snap into view in 2 turns.
-      - Far-edge zone (|u| >= 0.55): rapid wide sweep (1900..2600 counts).
+    Live UE5 Silver Palace calibration (step_delay=15ms):
+      - Near center / close range: ~2.2-4.4 mouse counts per 720p pixel; using under-damped
+        proportional gain prevents overshooting out of the narrow forward corridor.
+      - Off-axis beacons clamp onto an inner HUD ellipse around |u| >= 0.34 (or bottom
+        y >= 65% H when 180 deg behind the camera).
+    Strict turn-first corridor:
+      - Behind camera (beacon_y >= 65% screen height): immediate fast whip-turn (±2600 counts).
+      - Deadzone (|u| <= 0.045, ±29px at 1280): dx=0, walk straight W.
+      - Narrow forward corridor (0.045 < |u| <= 0.10, ±29..±64px): gentle correction
+        (45..110 counts) while walking W so small offsets converge without overshooting.
+      - Mid turn-in-place zone (0.10 < |u| < 0.34, ±64..±218px): strictly turn in place
+        (should_walk=False, 200..760 counts) so 1 turn lands inside the narrow corridor.
+      - Edge / HUD-clamp zone (|u| >= 0.34): rapid superlinear sweep (850..2200 counts);
+        only when STILL at |u| >= 0.34 with same-sign error barely shrinking (HUD clamp),
+        escalate to 2200 counts.
     Applies 0.50x damping whenever error flips sign across consecutive frames (overshoot guard).
     """
     cx = max(1, int(screen_width) // 2)
@@ -73,31 +77,29 @@ def compute_beacon_yaw_step(
     u = min(1.0, abs(err) / float(cx))
     if u <= deadzone_ratio or err == 0:
         return 0, True, 0
-    if u < walk_turn_ratio:
-        # Proportional under-damped gain (~2.6 counts/px at 1280px) so it centers in 1 step
+
+    if u <= walk_turn_ratio:
         t = (u - deadzone_ratio) / max(1e-6, walk_turn_ratio - deadzone_ratio)
-        mag = int(round(110 + t * 310))
+        mag = int(round(45 + t * 65))
         should_walk = True
-        steps = 5
-    elif u < 0.55:
-        t = (u - walk_turn_ratio) / max(1e-6, 0.55 - walk_turn_ratio)
-        mag = int(round(680 + (t**1.2) * 1170))
+        steps = 3
+    elif u < 0.34:
+        t = (u - walk_turn_ratio) / max(1e-6, 0.34 - walk_turn_ratio)
+        mag = int(round(200 + (t**1.15) * 560))
         should_walk = False
-        steps = 12
+        steps = max(4, min(10, int(round(mag / 85.0))))
     else:
-        t = (u - 0.55) / 0.45
-        mag = int(round(1900 + (t**1.1) * 700))
+        t = (u - 0.34) / 0.66
+        mag = int(round(850 + (t**1.20) * 1350))
         should_walk = False
-        steps = 16
+        steps = max(10, min(16, int(round(mag / 135.0))))
 
     if prev_err is not None and prev_err != 0:
         if err * prev_err < 0:
-            # Overshot past center -> damp sharply for instant critical convergence
-            mag = max(70, int(round(mag * 0.50)))
-            steps = max(4, steps // 2)
-        elif not should_walk and abs(err) >= int(abs(prev_err) * 0.85):
-            # Icon stayed clamped on the HUD ellipse -> real target is far off-axis; boost sweep!
-            mag = min(2600, max(mag, 2200))
+            mag = max(35, int(round(mag * 0.50)))
+            steps = max(3, steps // 2)
+        elif u >= 0.34 and abs(err) >= int(abs(prev_err) * 0.88):
+            mag = min(2400, max(mag, 2200))
             steps = 16
 
     return sign * mag, should_walk, steps
@@ -264,18 +266,22 @@ def run_combat_until_finished(
 
 
 def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> bool:
-    """Dynamic-gain yaw steering toward white book marker + obstacle unstuck until 「F 领取奖励」."""
+    """Strict turn-first dynamic yaw steering toward reward book marker until 「F 领取奖励」."""
     focus_game_window()
     center_cursor_in_game_window()
+    session.sleep(0.15)
     if session.book_tpl is None:
         logger.warning("reward_book_marker.png template missing, falling back to straight W approach.")
 
     stuck_turns = 0
     turn_streak = 0
+    yaw_stall_streak = 0
     forward_stuck = 0
     unstuck_count = 0
     last_w_pos: tuple[int, int] | None = None
     prev_err: int | None = None
+    prev_turn_bx: int | None = None
+    prev_turn_img = None
 
     try:
         for step in range(max_steps):
@@ -286,7 +292,7 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
             h, w = img.shape[:2]
             cx_screen = w // 2
 
-            # Run fast template detection first so large-angle turns skip heavy OCR.
+            # Run fast template detection first so large-angle in-place turns skip heavy OCR.
             book = session.detect_reward_book(img)
             if book is not None and book[2] >= 0.60:
                 bx, by, _ = book
@@ -294,12 +300,74 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
                 dx, should_walk, yaw_steps = compute_beacon_yaw_step(
                     bx, w, prev_err=prev_err, beacon_y=by, screen_height=h
                 )
-                if not should_walk and not (turn_streak >= 4 and abs(err) <= int(w * 0.20)):
+                if not should_walk:
                     stuck_turns = 0
-                    turn_camera_yaw(dx, steps=yaw_steps, step_delay=0.008)
+                    if prev_turn_bx is not None and abs(bx - prev_turn_bx) < 6:
+                        yaw_stall_streak += 1
+                    else:
+                        yaw_stall_streak = 0
+
+                    if yaw_stall_streak >= 2:
+                        img_diff = (
+                            float(cv2.absdiff(prev_turn_img, img).mean())
+                            if prev_turn_img is not None and prev_turn_img.shape == img.shape
+                            else 0.0
+                        )
+                        if img_diff < 3.0:
+                            logger.warning(
+                                "Beacon step %d: 连续 %d 步大角度转向后视角未响应 (bx=%d, |Δbx|=%d, diff=%.1f)，尝试恢复窗口聚焦...",
+                                step,
+                                yaw_stall_streak,
+                                bx,
+                                abs(bx - prev_turn_bx) if prev_turn_bx is not None else 0,
+                                img_diff,
+                            )
+                            focus_game_window()
+                            center_cursor_in_game_window()
+                            session.sleep(0.20)
+                        else:
+                            logger.info(
+                                "Beacon step %d: 图标贴在 HUD 椭圆边缘 (bx=%d, |Δbx|=%d, 画面已转动 diff=%.1f)，继续大幅扫角",
+                                step,
+                                bx,
+                                abs(bx - prev_turn_bx) if prev_turn_bx is not None else 0,
+                                img_diff,
+                            )
+                        yaw_stall_streak = 0
+
+                    if turn_streak >= 8:
+                        logger.warning(
+                            "Beacon step %d: 连续原地转向 %d 步仍未收敛 (bx=%d, err=%+d)，重新聚焦并轻退脱困...",
+                            step,
+                            turn_streak,
+                            bx,
+                            err,
+                        )
+                        focus_game_window()
+                        center_cursor_in_game_window()
+                        session.hold_key(VK_S, 0.25)
+                        turn_streak = 0
+                        prev_err = None
+                        prev_turn_bx = None
+                        prev_turn_img = None
+                        session.sleep(0.15)
+                        continue
+
+                    logger.info(
+                        "Beacon step %d: pos=(%d,%d) err=%+d -> dx=%+d should_walk=False steps=%d",
+                        step,
+                        bx,
+                        by,
+                        err,
+                        dx,
+                        yaw_steps,
+                    )
+                    prev_turn_bx = bx
+                    prev_turn_img = img
+                    turn_camera_yaw(dx, steps=yaw_steps, step_delay=0.015)
                     turn_streak += 1
                     prev_err = err
-                    session.sleep(0.05)
+                    session.sleep(0.12)
                     last_w_pos = None
                     forward_stuck = 0
                     continue
@@ -320,7 +388,7 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
                         return True
 
             if book is None:
-                session.hold_key(VK_W, 0.35)
+                session.hold_key(VK_W, 0.30)
                 session.sleep(0.10)
                 continue
 
@@ -328,14 +396,18 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
             if max_val < 0.60:
                 stuck_turns += 1
                 turn_streak = 0
+                yaw_stall_streak = 0
                 forward_stuck = 0
                 last_w_pos = None
                 prev_err = None
+                prev_turn_bx = None
+                prev_turn_img = None
                 if stuck_turns % 4 == 0:
-                    session.hold_key(VK_S, 0.40)
+                    session.hold_key(VK_S, 0.35)
                     session.press_key(VK_SPACE, post_delay=0.15)
-                turn_camera_yaw(2200, steps=16, step_delay=0.008)
-                session.sleep(0.08)
+                logger.info("Beacon step %d: 视野未发现宝箱标 (val=%.2f) -> 盲搜右转 +2600", step, max_val)
+                turn_camera_yaw(2600, steps=16, step_delay=0.015)
+                session.sleep(0.12)
                 continue
 
             stuck_turns = 0
@@ -345,6 +417,9 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
             )
             prev_err = err
             turn_streak = 0
+            yaw_stall_streak = 0
+            prev_turn_bx = None
+            prev_turn_img = None
 
             if last_w_pos is not None:
                 if abs(bx - last_w_pos[0]) < 24 and abs(by - last_w_pos[1]) < 18:
@@ -361,22 +436,30 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
                 phase = unstuck_count % 3
                 if phase == 1:
                     logger.info("Obstacle detected at step %d -> vaulting forward (W + Space)", step)
-                    session.jump_forward(0.60)
+                    session.jump_forward(0.55)
                 elif phase == 2:
                     logger.info("Obstacle detected at step %d -> back + strafe right + jump", step)
                     session.hold_key(VK_S, 0.35)
                     session.hold_key(VK_D, 0.65)
-                    session.jump_forward(0.55)
+                    session.jump_forward(0.50)
                 else:
                     logger.info("Obstacle detected at step %d -> back + strafe left + jump", step)
                     session.hold_key(VK_S, 0.35)
                     session.hold_key(VK_A, 0.65)
-                    session.jump_forward(0.55)
+                    session.jump_forward(0.50)
                 session.sleep(0.10)
             else:
+                logger.info(
+                    "Beacon step %d: pos=(%d,%d) err=%+d -> dx=%+d should_walk=True (W 0.30s)",
+                    step,
+                    bx,
+                    by,
+                    err,
+                    dx,
+                )
                 if dx != 0:
-                    turn_camera_yaw(dx, steps=max(4, yaw_steps), step_delay=0.008)
-                session.hold_key(VK_W, 0.38)
+                    turn_camera_yaw(dx, steps=max(3, yaw_steps), step_delay=0.015)
+                session.hold_key(VK_W, 0.30)
                 session.sleep(0.08)
 
         logger.warning("Could not reach 「F 领取奖励」 within %d steps.", max_steps)
