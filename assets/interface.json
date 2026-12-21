@@ -209,20 +209,10 @@
             "default_case": "Yes",
             "cases": [
                 {
-                    "name": "Yes",
-                    "pipeline_override": {
-                        "SP_StartGame_ClickMonthlyCard": {
-                            "enabled": true
-                        }
-                    }
+                    "name": "Yes"
                 },
                 {
-                    "name": "No",
-                    "pipeline_override": {
-                        "SP_StartGame_ClickMonthlyCard": {
-                            "enabled": false
-                        }
-                    }
+                    "name": "No"
                 }
             ]
         },
@@ -801,6 +791,30 @@
                 }
             ]
         },
+        "PassFreeRewards": {
+            "type": "switch",
+            "label": "领取行录免费档",
+            "description": "仅识别底部黑色「一键收取」，绝不触碰右侧解锁付费或顶部等级购买。",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Pass_GoRewardsTab": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Pass_GoRewardsTab": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
         "CloseGameCloseLauncher": {
             "type": "switch",
             "label": "同时关闭官方启动器",
@@ -824,30 +838,6 @@
                             "attach": {
                                 "close_launcher": false
                             }
-                        }
-                    }
-                }
-            ]
-        },
-        "PassFreeRewards": {
-            "type": "switch",
-            "label": "领取行录免费档",
-            "description": "仅识别底部黑色「一键收取」，绝不触碰右侧解锁付费或顶部等级购买。",
-            "default_case": "Yes",
-            "cases": [
-                {
-                    "name": "Yes",
-                    "pipeline_override": {
-                        "SP_Pass_GoRewardsTab": {
-                            "enabled": true
-                        }
-                    }
-                },
-                {
-                    "name": "No",
-                    "pipeline_override": {
-                        "SP_Pass_GoRewardsTab": {
-                            "enabled": false
                         }
                     }
                 }

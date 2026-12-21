@@ -77,6 +77,7 @@
         },
         "next": [
             "[JumpBack]SP_Events_DismissSpecialObtain",
+            "[JumpBack]SP_Events_ConfirmModal",
             "[JumpBack]SP_Events_DismissOverlay",
             "SP_Events_BackOnEventsPage"
         ]
@@ -109,6 +110,7 @@
         },
         "next": [
             "[JumpBack]SP_Events_DismissSpecialObtain",
+            "[JumpBack]SP_Events_ConfirmModal",
             "[JumpBack]SP_Events_DismissOverlay",
             "SP_Events_BackOnEventsPage"
         ]
@@ -121,13 +123,21 @@
         "action": "Click",
         "post_delay": 1800
     },
+    "SP_Events_ConfirmModal": {
+        "desc": "处理需要直接点击按钮的「确定 / 确认」弹窗（直接点击 OCR 识别框本身）",
+        "recognition": "OCR",
+        "roi": [300, 160, 0, 540],
+        "expected": "^(确定|确认)$",
+        "action": "Click",
+        "post_delay": 1400
+    },
     "SP_Events_DismissOverlay": {
         "desc": "关闭活动领奖或角色获得展示弹窗（覆盖底部点击空白处继续）",
         "recognition": "OCR",
         "roi": [300, 160, 0, 540],
-        "expected": "点击空白|点击任意处|获得奖励|获得以下|获得物品|确定|确认",
+        "expected": "点击空白|点击任意处|获得奖励|获得以下|获得物品",
         "action": "Click",
-        "target": [640, 660, 40, 20],
+        "target": [560, 660, 40, 20],
         "post_delay": 1600
     },
     "SP_Events_BackOnEventsPage": {

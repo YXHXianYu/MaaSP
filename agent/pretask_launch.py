@@ -353,8 +353,11 @@ def click_start_in_launcher(launcher_hwnd: int, resource_dir: Path) -> bool:
         log("已点击启动器「开始游戏」")
         return True
 
-    log("OCR 未匹配到「开始游戏」，尝试回退坐标点击 (1090, 577)")
-    return bool(ctrl.post_click(1090, 577).wait().succeeded)
+    lw, lh = get_client_size(launcher_hwnd)
+    norm_w = round(720 * lw / lh) if lw > 0 and lh > 0 else 1280
+    fb_x = int(norm_w * 0.85)
+    log(f"OCR 未匹配到「开始游戏」，尝试回退坐标点击 ({fb_x}, 577)")
+    return bool(ctrl.post_click(fb_x, 577).wait().succeeded)
 
 
 def wait_for_game_window(timeout_sec: int = GAME_TIMEOUT_SEC, exclude_pid: int = 0) -> int | None:
@@ -519,10 +522,12 @@ def enter_main_world(
                 if not is_pid_alive(old_pid):
                     break
                 if retry < 2:
-                    log(f"旧进程 (PID={old_pid}) 尚未退出，前台补点「确认」按钮 (retry {retry + 1})...")
+                    gw, gh = get_client_size(game_hwnd)
+                    cx = (round(720 * gw / gh) // 2) if gw > 0 and gh > 0 else 640
+                    log(f"旧进程 (PID={old_pid}) 尚未退出，前台补点「确认」按钮 ({cx}, 476) (retry {retry + 1})...")
                     restore_window(game_hwnd)
                     time.sleep(0.3)
-                    ctrl.post_click(640, 476).wait()
+                    ctrl.post_click(cx, 476).wait()
 
             # Wait briefly (12s) in case the client auto-restarts on its own
             log("旧客户端已退出，等待 12 秒观察是否自动重启...")

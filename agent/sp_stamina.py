@@ -230,6 +230,7 @@ class _GameSession:
         self.book_tpl = _find_template("reward_book_marker.png")
         self.lock_tpl = _find_template("difficulty_lock.png")
         self._held_vks: set[int] = set()
+        self._last_w: int = 1280
 
     @property
     def stopping(self) -> bool:
@@ -253,6 +254,7 @@ class _GameSession:
         if h != 720 and h > 0:
             new_w = max(1, int(round(w * (720.0 / h))))
             img = cv2.resize(img, (new_w, 720), interpolation=cv2.INTER_AREA)
+        self._last_w = int(img.shape[1])
         return img
 
     def ocr(self, img: Optional[np.ndarray] = None, roi: Optional[list[int]] = None) -> list[tuple[str, list[int], float]]:
@@ -275,8 +277,9 @@ class _GameSession:
         return [(r.text, list(r.box), float(getattr(r, "score", 1.0))) for r in det.all_results]
 
     def click(self, x: int, y: int, post_delay: float = 0.0) -> None:
-        # Hard safety guard: never allow clicks on the top-right stamina '+' icon
-        if x >= 1000 and y <= 65:
+        # Hard safety guard: never allow clicks on the top-right stamina '+' icon (16:9 & 16:10)
+        safe_x_limit = max(850, getattr(self, "_last_w", 1280) - 280)
+        if x >= safe_x_limit and y <= 65:
             _log(f"SAFETY GUARD: blocked unsafe click near stamina '+' at ({x}, {y})")
             return
         self.ctrl.post_click(int(x), int(y)).wait()
@@ -596,7 +599,8 @@ class _GameSession:
             ]
             if hg_boxes:
                 cx = hg_boxes[0][0] + hg_boxes[0][2] // 2
-                err = cx - 640
+                cx_screen = img.shape[1] // 2
+                err = cx - cx_screen
                 if abs(err) > 100:
                     _turn_camera_yaw(max(-700, min(700, int(err * 1.8))), steps=8)
                     self.sleep(0.08)
@@ -740,9 +744,10 @@ class _GameSession:
                 # 1. Middle-click lock-on
                 _mouse_click_flag(MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, 0.03)
 
-                # 2. Check central parry/dodge prompt (ignore right-side static legend at x >= 1000)
-                central_parry = any("化解" in t and b[0] < 950 for t, b, _ in items)
-                central_dodge = any("闪避" in t and b[0] < 950 for t, b, _ in items)
+                # 2. Check central parry/dodge prompt (ignore right-side static legend on 16:9 & 16:10)
+                right_cut = int(img.shape[1] * 0.74)
+                central_parry = any("化解" in t and b[0] < right_cut for t, b, _ in items)
+                central_dodge = any("闪避" in t and b[0] < right_cut for t, b, _ in items)
                 if central_parry:
                     _mouse_click_flag(MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, 0.05)
                 elif central_dodge:
