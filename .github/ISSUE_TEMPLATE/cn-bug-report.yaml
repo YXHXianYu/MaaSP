@@ -3,16 +3,13 @@ description: 识别错误、操作异常、启动/连接失败、卡死等
 labels: ["bug"]
 body:
   - type: checkboxes
-    id: checks
+    id: log_check
     attributes:
-      label: 在提问之前...
-      description: 请确认完成以下检查后再提交
+      label: 请附上日志
+      description: |
+        MaaSP 日志目录位于 `<MaaSP 解压目录>\debug\`（包含 `maafw.log`、`mxu-pretask-*.log`、`mxu-tauri.log`、`YYYY-MM-DD-*.log` 以及错误截图目录 `debug\on_error\`），也可在 `MaaSP.exe` 中点击「调试 - 导出日志」一键打包。
       options:
-        - label: 我已使用最新版本 MaaSP，并已搜索过现有 Open/Closed Issues 确认未重复反馈
-          required: true
-        - label: 我已确认是以「管理员身份」运行 MaaSP.exe，且游戏语言为简体中文、默认键位
-          required: true
-        - label: 我填写了简短明确的标题，并尽可能提供完整日志与环境信息以方便定位
+        - label: 我已附上 MaaSP 运行日志（日志目录：`<MaaSP 解压目录>\debug\`）
           required: true
   - type: textarea
     id: describe
@@ -25,7 +22,7 @@ body:
     id: version
     attributes:
       label: MaaSP 版本
-      description: 窗口标题栏显示的版本号（例如 1.0.0-beta.1）
+      description: 窗口标题栏显示的版本号（例如 v1.0.0-beta.1）
       placeholder: "v1.0.0-beta.1"
     validations:
       required: true
@@ -33,24 +30,24 @@ body:
     id: configuration
     attributes:
       label: 运行环境信息
-      description: 请说明 Windows 版本、游戏窗口分辨率与宽高比（如 1920x1080 / 16:9 或 16:10）、所选控制器模式（前台 / 后台）
+      description: 请说明 Windows 版本、是否以管理员身份运行、游戏窗口分辨率与宽高比、所选控制器模式
       placeholder: |
         - 系统：Windows 11 23H2
+        - 是否以管理员运行 MaaSP.exe：是 / 否
         - 游戏分辨率：1920x1080（16:9，无边框/窗口化）
         - 控制器模式：电脑端 · 前台（稳定推荐）
-        - 触发任务：例如 历练清体力（手法积累 - 英雄的道路）
     validations:
-      required: true
+      required: false
   - type: textarea
     id: logs
     attributes:
-      label: 日志压缩包（非常重要）
+      label: 日志压缩包
       description: |
-        请使用 `MaaSP.exe` 右上角日志导出功能，或关闭 `MaaSP.exe` 后将以下文件打包上传：
-        1. `debug/maafw.log`、`debug/mxu-pretask-*.log`、`debug/mxu-tauri.log`
-        2. `debug/on_error/` 下的错误截图（如有）
-        3. `config/mxu-MaaSP.json`（注意：如填写了 Mirror酱 CDK 或自定义路径，上传前请自行脱敏）
-      placeholder: 请直接将完整日志 zip 拖拽到此处
+        请在 `MaaSP.exe` 中点击「调试 - 导出日志」一键打包，或关闭 `MaaSP.exe` 后将 `<MaaSP 解压目录>\debug\` 下文件打包上传：
+        1. `debug\maafw.log`、`debug\mxu-pretask-*.log`、`debug\mxu-tauri.log`、`debug\YYYY-MM-DD-*.log`
+        2. `debug\on_error\` 下的错误截图（如有）
+        3. 如附带 `config\mxu-MaaSP.json`，上传前请自行删除 Mirror酱 CDK 等隐私字段
+      placeholder: 请直接将日志 zip 拖拽到此处
     validations:
       required: true
   - type: textarea

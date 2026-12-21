@@ -3,16 +3,13 @@ description: Recognition errors, operation failures, launch/connection issues, o
 labels: ["bug"]
 body:
   - type: checkboxes
-    id: checks
+    id: log_check
     attributes:
-      label: Before submitting...
-      description: Please verify the following before opening a bug report
+      label: Please attach logs
+      description: |
+        MaaSP logs are stored in `<MaaSP folder>\debug\` (`maafw.log`, `mxu-pretask-*.log`, `mxu-tauri.log`, `YYYY-MM-DD-*.log`, and `debug\on_error\`). You can also click "Debug - Export Logs" (`调试 - 导出日志`) in `MaaSP.exe` to package them in one click.
       options:
-        - label: I am using the latest MaaSP release and searched existing Open/Closed Issues to avoid duplicates
-          required: true
-        - label: I ran MaaSP.exe as Administrator, and Silver Palace is set to Simplified Chinese with default keybindings
-          required: true
-        - label: I wrote a concise, clear title and included full logs to help reproduce the issue
+        - label: I have attached MaaSP logs (`<MaaSP folder>\debug\`)
           required: true
   - type: textarea
     id: describe
@@ -25,7 +22,7 @@ body:
     id: version
     attributes:
       label: MaaSP Version
-      description: Version shown in the MaaSP window title bar (e.g. 1.0.0-beta.1)
+      description: Version shown in the MaaSP window title bar (e.g. v1.0.0-beta.1)
       placeholder: "v1.0.0-beta.1"
     validations:
       required: true
@@ -33,24 +30,24 @@ body:
     id: configuration
     attributes:
       label: Environment
-      description: Windows version, game window resolution & aspect ratio (16:9 / 16:10), controller mode (Front / Background), and task name
+      description: Windows version, whether MaaSP.exe was run as Administrator, game window resolution & aspect ratio, and controller mode
       placeholder: |
         - OS: Windows 11 23H2
+        - Run MaaSP.exe as Administrator: Yes / No
         - Game resolution: 1920x1080 (16:9)
         - Controller: Win32-Front
-        - Task: e.g. ClaimStamina (SkillMat - SkillHero)
     validations:
-      required: true
+      required: false
   - type: textarea
     id: logs
     attributes:
-      label: Logs Archive (Required)
+      label: Logs Archive
       description: |
-        Export logs from MaaSP (top-right log export button) or close MaaSP.exe and zip:
-        1. `debug/maafw.log`, `debug/mxu-pretask-*.log`, `debug/mxu-tauri.log`
-        2. Any images under `debug/on_error/`
-        3. `config/mxu-MaaSP.json` (redact any CDK or personal paths if needed)
-      placeholder: Drag and drop the full log zip archive here
+        Click "Debug - Export Logs" (`调试 - 导出日志`) in `MaaSP.exe`, or close `MaaSP.exe` and zip `<MaaSP folder>\debug\`:
+        1. `debug\maafw.log`, `debug\mxu-pretask-*.log`, `debug\mxu-tauri.log`, `debug\YYYY-MM-DD-*.log`
+        2. Any screenshots under `debug\on_error\`
+        3. If including `config\mxu-MaaSP.json`, please redact MirrorChyan CDK or personal paths first
+      placeholder: Drag and drop the log zip archive here
     validations:
       required: true
   - type: textarea

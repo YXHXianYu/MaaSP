@@ -2,9 +2,25 @@ name: 其他议题（使用中文）
 description: 提出问题，而不是 Bug 反馈或需求建议
 labels: ["question"]
 body:
+  - type: checkboxes
+    id: log_check
+    attributes:
+      label: 请附上日志（非必填）
+      description: |
+        如问题涉及运行异常，请附上 `<MaaSP 解压目录>\debug\` 中的日志，或在 `MaaSP.exe` 中点击「调试 - 导出日志」一键打包。
+      options:
+        - label: 我已附上相关日志（非必填；日志目录：`<MaaSP 解压目录>\debug\`）
+          required: false
   - type: textarea
     id: describe
     attributes:
       label: 说说你遇到的问题？
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或截图（可选）
+      description: 如有相关日志（`<MaaSP 解压目录>\debug\`）或截图可直接拖拽上传，注意遮挡游戏左下角 UID 与角色昵称。
     validations:
       required: false

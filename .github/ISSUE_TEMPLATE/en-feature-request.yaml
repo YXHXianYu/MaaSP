@@ -3,34 +3,30 @@ description: New features, suggestions, etc.
 labels: ["enhancement"]
 body:
   - type: checkboxes
-    id: checks
+    id: log_check
     attributes:
-      label: Before raising the issue...
+      label: Please attach logs (Optional)
+      description: |
+        If you are unsure whether this is a new feature or an existing feature failing to work, please attach logs from `<MaaSP folder>\debug\` (`maafw.log`, `mxu-pretask-*.log`, `mxu-tauri.log`, `debug\on_error\`), or click "Debug - Export Logs" (`调试 - 导出日志`) in `MaaSP.exe`.
       options:
-        - label: I filled in a short, clear title so that developers could quickly identify the general problem when going through the issue list. Instead of "Some suggestions", "Stuck", etc.
-          required: true
-        - label: I'm probably sure this is a new feature/suggestion and not a bug encountered (please attach logs if you're not sure)
-          required: true
-        - label: I am using the latest version of the current update and have reviewed both the updates released so far and the unreleased changes in the Pull Requests, but there is no mention of this feature/suggestion being added.
-          required: true
-        - label: I have reviewed the Pinned issue (Announcements), Open issues, and Closed issues to ensure that my feature/suggestion has not been mentioned.
-          required: true
+        - label: I have attached relevant logs (Optional; log directory `<MaaSP folder>\debug\`)
+          required: false
   - type: textarea
     id: describe
     attributes:
-      label: The problems you have encountered?
+      label: What problem or feature request do you have?
     validations:
-      required: false
+      required: true
   - type: textarea
     id: solution
     attributes:
-      label: Any good ideas?
+      label: Any ideas or suggestions? (Optional)
     validations:
       required: false
   - type: textarea
-    id: additional
+    id: logs
     attributes:
-      label: Additional
-      description: Any other background, screen shots, etc.
+      label: Logs or Screenshots (Optional)
+      description: Drag and drop logs from `<MaaSP folder>\debug\` or screenshots here (please redact your in-game UID and nickname).
     validations:
       required: false
