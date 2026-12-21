@@ -59,8 +59,11 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
-          python -m pip install maafw maaagentbinary opencv-python-headless numpy json-with-comments
+          python -m pip install -r requirements.txt
           python tools/build_release.py "${{ steps.meta.outputs.tag }}"
+          $zip = Get-Item "dist/MaaSP-win-x86_64-*.zip" | Select-Object -First 1
+          $hash = (Get-FileHash -Algorithm SHA256 $zip.FullName).Hash
+          Write-Output "Built: $($zip.Name) | SHA256=$hash"
 
       - uses: actions/upload-artifact@v4
         with:

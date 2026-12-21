@@ -12,7 +12,8 @@
 | `build_release.py` | 构建自包含 Windows x64 便携包 `dist/MaaSP-win-x86_64-<tag>.zip`（内置 `MaaSP.exe`、独立 Python 3.12、`maafw/`、`resource/`、`agent/`）并执行隔离双自检 |
 | `dev_runner.py` | 开发期命令行直连运行单任务的轻量调试工具 |
 | `probe_win32.py` | 探测游戏/启动器 Win32 窗口句柄、类名与分辨率的工具 |
-| `requirements.txt` | 开发环境 Python 依赖清单 |
+
+依赖清单位于仓库根目录 `requirements.txt` 与 `requirements-dev.txt`。
 
 ## 打包与发版硬规则
 
