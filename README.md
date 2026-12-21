@@ -1,9 +1,9 @@
 # MaaSP
 
-基于 **[MaaFramework](https://github.com/MaaXYZ/MaaFramework)**（Project Interface V2 + Python `AgentServer`）开发的《白银之城》（*Silver Palace*）PC 端日常自动化助手，开箱适配 **[MXU](https://github.com/MistEO/MXU)** 桌面界面。
+基于 **[MaaFramework](https://github.com/MaaXYZ/MaaFramework)** 开发的《白银之城》（*Silver Palace*）PC 端日常自动化助手，开箱适配 **[MXU](https://github.com/MistEO/MXU)** 桌面界面。
 
 > [!TIP]
-> **🤖 AI Review & PR Agent 自动协作模式**：本 GitHub 仓库已部署独立的自动化 **Review & PR Agent**。如果你在使用中遇到识别问题、小 Bug 或想补充新功能，欢迎直接向 `main` 分支提交 PR —— Agent 会先在无执行沙箱中进行安全与业务红线审计，随后在隔离环境自动校验测试，小问题自动帮你补修，确认安全无误后尽快自动合并（高风险或重大架构变更由人工确认）。
+> **🤖 AI Review & PR Agent 自动协作模式**：本 GitHub 仓库已部署独立的自动化 **Review & PR Agent**。如果你在使用中遇到识别问题、小 Bug 或想补充新功能，欢迎直接向 `main` 分支提交 PR —— Agent 会自动进行 Code Review 并评估是否可以直接合并。此外，你可以选择是否同意 Review Agent 自动修复发现的问题。在 Agent 确认安全无误后，会尽快自动合并（高风险或重大架构变更需要由人工确认）。
 
 > [!CAUTION]
 > **免责与风险提示**：本项目为开源学习与个人辅助工具，与《白银之城》官方无任何关联。使用任何第三方自动化工具均可能违反游戏用户协议或触发账号风控，请自行评估并承担全部使用风险。
