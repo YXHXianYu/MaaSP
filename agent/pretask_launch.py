@@ -212,6 +212,13 @@ def spawn_detached(exe: Path) -> None:
     log(f"已通过 ShellExecuteW 拉起: {exe.name}")
 
 
+def _find_launcher_exes_in_dir(base: Path) -> list[Path]:
+    """Find CN or Global Silver Palace launcher executables under `base` (newest version first)."""
+    if not base.exists():
+        return []
+    return sorted(base.rglob("SilverPalaceLauncher*.exe"), reverse=True)
+
+
 def _discover_from_mxu_config(kind: str) -> list[Path]:
     """Read MXU's savedDevice.connectedProgramPath (if previously connected) to locate install dir."""
     found: list[Path] = []
@@ -227,16 +234,23 @@ def _discover_from_mxu_config(kind: str) -> list[Path]:
             if not prog:
                 continue
             p = Path(prog)
-            # Walk up to SilverPalaceLauncherCN root
+            # Walk up to SilverPalace launcher root (CN or Global)
             for parent in [p.parent, *p.parents]:
                 if kind == "client":
                     c = parent / "SilverPalaceClient.exe"
                     if c.is_file():
                         found.append(c)
                 else:
-                    if parent.name.lower().startswith("silverpalace") or (parent / "Silver Palace").exists():
-                        found.extend(sorted(parent.rglob("SilverPalaceLauncherCN.exe"), reverse=True))
-                        break
+                    pname = parent.name.lower()
+                    if (
+                        pname.startswith("silverpalace")
+                        or pname.startswith("silver palace")
+                        or (parent / "Silver Palace").exists()
+                    ):
+                        hits = _find_launcher_exes_in_dir(parent)
+                        if hits:
+                            found.extend(hits)
+                            break
     return found
 
 
@@ -266,7 +280,12 @@ def _discover_from_registry_and_shortcuts(kind: str) -> list[Path]:
                                     except OSError:
                                         pass
                                 blob = " ".join(vals.values()).lower()
-                                if "silverpalace" in blob or "白银之城" in blob:
+                                if (
+                                    "silverpalace" in blob
+                                    or "silver palace" in blob
+                                    or "白银之城" in blob
+                                    or "白銀之城" in blob
+                                ):
                                     loc = vals.get("InstallLocation") or vals.get("DisplayIcon", "")
                                     raw_loc = loc.split(",")[0].strip().strip('"')
                                     if not raw_loc:
@@ -275,7 +294,7 @@ def _discover_from_registry_and_shortcuts(kind: str) -> list[Path]:
                                     base = loc_path if loc_path.is_dir() else loc_path.parent
                                     if base.exists():
                                         if kind == "launcher":
-                                            found.extend(sorted(base.rglob("SilverPalaceLauncherCN.exe"), reverse=True))
+                                            found.extend(_find_launcher_exes_in_dir(base))
                                         else:
                                             found.extend(sorted(base.rglob("SilverPalaceClient.exe"), reverse=True))
                         except OSError:
@@ -292,25 +311,29 @@ def auto_find_exe(kind: str) -> Path | None:
     candidates.extend(_discover_from_mxu_config(kind))
     candidates.extend(_discover_from_registry_and_shortcuts(kind))
 
-    common_rel_dirs = (
+    dir_names = (
         "SilverPalaceLauncherCN",
-        r"Games\SilverPalaceLauncherCN",
-        r"Game\SilverPalaceLauncherCN",
-        r"Program Files\SilverPalaceLauncherCN",
-        r"Program Files (x86)\SilverPalaceLauncherCN",
+        "SilverPalaceLauncherGlobal",
+        "SilverPalaceLauncher",
+        "Silver Palace",
     )
+    prefixes = ("", "Games\\", "Game\\", "Program Files\\", "Program Files (x86)\\")
+    common_rel_dirs = tuple(f"{prefix}{dname}" for prefix in prefixes for dname in dir_names)
     if kind == "launcher":
         for drive in ("C:", "D:", "E:", "F:", "G:", "H:"):
             for rel in common_rel_dirs:
                 base = Path(f"{drive}\\{rel}")
                 if base.exists():
-                    candidates.extend(sorted(base.rglob("SilverPalaceLauncherCN.exe"), reverse=True))
+                    candidates.extend(_find_launcher_exes_in_dir(base))
     else:
         for drive in ("C:", "D:", "E:", "F:", "G:", "H:"):
             for rel in common_rel_dirs:
-                p = Path(f"{drive}\\{rel}\\Silver Palace\\SilverPalaceClient.exe")
-                if p.exists():
-                    candidates.append(p)
+                for p in (
+                    Path(f"{drive}\\{rel}\\Silver Palace\\SilverPalaceClient.exe"),
+                    Path(f"{drive}\\{rel}\\SilverPalaceClient.exe"),
+                ):
+                    if p.exists():
+                        candidates.append(p)
 
     seen: set[str] = set()
     for c in candidates:
@@ -342,21 +365,21 @@ def build_launcher_flow_override(timeout_ms: int = 180000) -> dict[str, Any]:
         "PreTask_ClickStart": {
             "recognition": "OCR",
             "roi": [840, 500, 0, 160],
-            "expected": "开始游戏",
+            "expected": "开始游戏|開始遊戲|Start Game|Launch",
             "action": "Click",
             "post_delay": 2500,
         },
         "PreTask_ClickStart_FullWindow": {
             "recognition": "OCR",
             "roi": [0, 0, 0, 0],
-            "expected": "开始游戏",
+            "expected": "开始游戏|開始遊戲|Start Game|Launch",
             "action": "Click",
             "post_delay": 2500,
         },
         "PreTask_ClickUpdate": {
             "recognition": "OCR",
             "roi": [840, 500, 0, 160],
-            "expected": "更新游戏|立即更新|获取游戏",
+            "expected": "更新游戏|立即更新|获取游戏|更新遊戲|Update",
             "action": "Click",
             "post_delay": 3000,
             "max_hit": 2,
@@ -364,7 +387,7 @@ def build_launcher_flow_override(timeout_ms: int = 180000) -> dict[str, Any]:
         "PreTask_WaitDownloading": {
             "recognition": "OCR",
             "roi": [200, 480, 750, 220],
-            "expected": "下载中|正在下载|解压中|校验中|更新中",
+            "expected": "下载中|正在下载|解压中|校验中|更新中|下載中|解壓中|Downloading|Updating|Verifying",
             "action": "DoNothing",
             "post_delay": 5000,
             "focus": {
@@ -374,7 +397,7 @@ def build_launcher_flow_override(timeout_ms: int = 180000) -> dict[str, Any]:
         "PreTask_WaitLauncherLogin": {
             "recognition": "OCR",
             "roi": [200, 120, 750, 520],
-            "expected": "扫码登录|手机号登录|一键登录|验证码|账号登录",
+            "expected": "扫码登录|手机号登录|一键登录|验证码|账号登录|掃碼登入|帳號登入|Sign In|Log In",
             "action": "DoNothing",
             "post_delay": 5000,
             "focus": {
@@ -384,7 +407,7 @@ def build_launcher_flow_override(timeout_ms: int = 180000) -> dict[str, Any]:
         "PreTask_DismissLauncherError": {
             "recognition": "OCR",
             "roi": [420, 320, 440, 220],
-            "expected": "确认|确定|重试",
+            "expected": "确认|确定|重试|確認|確定|重試|Confirm|Retry|OK",
             "action": "Click",
             "post_delay": 2000,
             "max_hit": 2,
@@ -591,7 +614,7 @@ def launch_game_window(opts: dict[str, Any], resource_dir: Path) -> int | None:
         raw_path = launcher_opt.get("launcher_exe", "") if isinstance(launcher_opt, dict) else str(launcher_opt or "")
         exe = resolve_exe_path(raw_path, "launcher")
         if not exe or not exe.is_file():
-            error_ui(f"未找到官方启动器（SilverPalaceLauncherCN.exe），已配置路径: {raw_path or '(空)'}")
+            error_ui(f"未找到官方启动器（SilverPalaceLauncher*.exe），已配置路径: {raw_path or '(空)'}")
             return None
         log(f"正在拉起或唤出官方启动器: {exe}")
         spawn_detached(exe)

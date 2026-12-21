@@ -7,6 +7,7 @@ Win32 DLL bindings are initialized only when `sys.platform == "win32"`.
 from __future__ import annotations
 
 import ctypes
+import re
 import subprocess
 import sys
 import time
@@ -277,9 +278,20 @@ def find_game_windows(require_visible: bool = False) -> list[int]:
     return find_windows(_match)
 
 
+_LAUNCHER_TITLE_RE = re.compile(
+    r"^(?:(?:白银之城|白銀之城)(?:\s*global)?|silver\s*palace(?:\s*global)?)$",
+    re.IGNORECASE,
+)
+
+
+def is_launcher_window_title(title: str) -> bool:
+    """Return True if a Qt window title matches the CN or Global Silver Palace launcher."""
+    return bool(_LAUNCHER_TITLE_RE.match(title.strip()))
+
+
 def find_launcher_windows(require_visible: bool = False) -> list[int]:
     def _match(hwnd: int, cls: str, title: str) -> bool:
-        if not cls.startswith("Qt") or title.strip() != "白银之城":
+        if not cls.startswith("Qt") or not is_launcher_window_title(title):
             return False
         if require_visible and not _user32.IsWindowVisible(hwnd):
             return False

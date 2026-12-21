@@ -110,11 +110,16 @@ class SPCloseGamePC(CustomAction):
 
         if close_launcher:
             launcher_hwnds = find_launcher_windows()
+            launcher_pids = sorted({pid for pid in (get_window_pid(h) for h in launcher_hwnds) if pid > 0})
             for hwnd in launcher_hwnds:
                 logger.info("发送 WM_CLOSE 关闭官方启动器窗口 (HWND=%s)...", hex(hwnd))
                 post_close(hwnd)
             time.sleep(1.5)
-            taskkill_image("SilverPalaceLauncherCN.exe")
+            for pid in launcher_pids:
+                if is_pid_alive(pid):
+                    taskkill_pid(pid)
+            for image_name in ("SilverPalaceLauncherCN.exe", "SilverPalaceLauncherGlobal.exe"):
+                taskkill_image(image_name)
             logger.info("已关闭官方启动器。")
 
         return CustomAction.RunResult(success=True)

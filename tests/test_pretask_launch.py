@@ -216,3 +216,42 @@ def test_click_start_in_launcher_retries_until_verified(monkeypatch, tmp_path: P
 
     assert pretask_launch.click_start_in_launcher(0x300, tmp_path) is True
     assert task_calls == 2
+
+
+def test_is_launcher_window_title_supports_cn_and_global() -> None:
+    import win32_utils
+
+    for title in (
+        "白银之城",
+        "白银之城Global",
+        "白银之城 Global",
+        "白銀之城",
+        "白銀之城Global",
+        "Silver Palace",
+        "SilverPalace",
+        "Silver Palace Global",
+    ):
+        assert win32_utils.is_launcher_window_title(title) is True, f"expected match for {title!r}"
+
+    for non_launcher in ("", "OK-SP · 白银之城助手", "白银之城 - Google Chrome", "SilverPalaceHelper"):
+        assert win32_utils.is_launcher_window_title(non_launcher) is False, f"unexpected match for {non_launcher!r}"
+
+
+def test_discover_global_launcher_from_mxu_config(tmp_path: Path, monkeypatch) -> None:
+    root = tmp_path / "SilverPalaceLauncherGlobal"
+    launcher_exe = root / "1.2.9.0" / "SilverPalaceLauncherGlobal.exe"
+    launcher_exe.parent.mkdir(parents=True)
+    launcher_exe.write_bytes(b"")
+    client_exe = root / "Silver Palace" / "SilverPalaceClient.exe"
+    client_exe.parent.mkdir(parents=True)
+    client_exe.write_bytes(b"")
+
+    cfg_dir = tmp_path / "config"
+    cfg_dir.mkdir()
+    cfg_file = cfg_dir / "mxu-MaaSP.json"
+    payload = {"instances": [{"savedDevice": {"connectedProgramPath": str(client_exe)}}]}
+    cfg_file.write_text(json.dumps(payload), encoding="utf-8-sig")
+
+    monkeypatch.chdir(tmp_path)
+    assert launcher_exe in pretask_launch._discover_from_mxu_config("launcher")
+    assert "Start Game" in pretask_launch.build_launcher_flow_override()["PreTask_ClickStart"]["expected"]
