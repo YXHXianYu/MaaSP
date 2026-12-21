@@ -65,10 +65,10 @@ class _INPUT(ctypes.Structure):
 
 
 if IS_WINDOWS:
-    _user32 = ctypes.windll.user32
+    _user32 = ctypes.WinDLL("user32", use_last_error=True)
     _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     _advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
-    _shell32 = ctypes.windll.shell32
+    _shell32 = ctypes.WinDLL("shell32", use_last_error=True)
 
     _user32.IsWindowVisible.argtypes = [ctypes.c_void_p]
     _user32.IsWindowVisible.restype = ctypes.c_bool
@@ -238,7 +238,7 @@ def is_pid_alive(pid: int) -> bool:
         return False
     handle = _kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
     if not handle:
-        return False
+        return ctypes.get_last_error() == ERROR_ACCESS_DENIED
     try:
         code = ctypes.c_ulong(0)
         if _kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
@@ -269,7 +269,7 @@ def find_windows(predicate: Callable[[int, str, str], bool]) -> list[int]:
 
 def find_game_windows(require_visible: bool = False) -> list[int]:
     def _match(hwnd: int, cls: str, title: str) -> bool:
-        if cls != "UnrealWindow" or title.strip() != "SilverPalace":
+        if cls != "UnrealWindow" or not title.strip().startswith("SilverPalace"):
             return False
         if require_visible and not _user32.IsWindowVisible(hwnd):
             return False
@@ -298,6 +298,12 @@ def find_launcher_windows(require_visible: bool = False) -> list[int]:
         return True
 
     return find_windows(_match)
+
+
+def is_iconic(hwnd: int) -> bool:
+    if not IS_WINDOWS or not hwnd:
+        return False
+    return bool(_user32.IsIconic(hwnd))
 
 
 def restore_window(hwnd: int) -> None:
