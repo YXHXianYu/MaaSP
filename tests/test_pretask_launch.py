@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-import pretask_launch
 import json
 from pathlib import Path
+
+import pretask_launch
 
 
 def test_parse_options() -> None:
