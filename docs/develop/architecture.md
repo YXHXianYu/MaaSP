@@ -27,3 +27,9 @@ assets/resource/      agent/
 4. **安全红线内置**：自然精力限制、禁用付费/抽卡区域、未解锁传送点安全跳过、前台键鼠 `try ... finally` 必释放保护均固化在流程与代码中。
 
 > 具体目录级的编码细则与防踩坑清单，请参阅对应目录的 `AGENTS.md`（根目录 [AGENTS.md](../../AGENTS.md)）。
+
+## 上游参考文档
+
+- [MaaFramework Pipeline 协议](https://maafw.xyz/docs/3.1-PipelineProtocol)
+- [MaaFramework Project Interface V2](https://maafw.xyz/docs/3.3-ProjectInterfaceV2)
+- [MaaFramework AgentServer 开发文档](https://maafw.xyz/docs/2.1-Integration)

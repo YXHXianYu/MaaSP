@@ -186,7 +186,7 @@
                     "name": "launcher_exe",
                     "label": "Launcher 可执行文件",
                     "input_type": "file",
-                    "default": "D:\\Games\\SilverPalaceLauncherCN\\1.2.8.2416\\SilverPalaceLauncherCN.exe"
+                    "default": ""
                 }
             ]
         },
@@ -199,7 +199,7 @@
                     "name": "client_exe",
                     "label": "客户端可执行文件",
                     "input_type": "file",
-                    "default": "D:\\Games\\SilverPalaceLauncherCN\\Silver Palace\\SilverPalaceClient.exe"
+                    "default": ""
                 }
             ]
         },

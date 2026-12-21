@@ -12,7 +12,6 @@
 | `develop/architecture.md` | 开发者 | MaaSP 四层运行架构、目录职责、Pipeline 与 Agent 协作流与安全红线 |
 | `develop/release.md` | 维护者 | 本地与 CI 发版步骤、版本号规范（`>= 1.0.0`）、Release 模板与 Mirror酱 自动同步说明 |
 | `develop/pull_request_guidelines.md` | 贡献者 | PR 提交规范（由 `.github/PULL_REQUEST_TEMPLATE.md` 引用） |
-| `develop/reference/` | 开发者（扩展阅读） | 上游 MaaFramework 通用入门参考（AgentServer、自定义配置、开发基础与环境 FAQ） |
 | `.markdownlint.yaml` | 文档校验 | Markdown 格式规则配置 |
 
 ## 维护规则

@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import ctypes
 import json
-import os
 import subprocess
 import sys
 import time
@@ -29,9 +28,6 @@ from maa.resource import Resource
 from maa.tasker import Tasker
 from maa.toolkit import Toolkit
 
-
-DEFAULT_LAUNCHER = r"D:\Games\SilverPalaceLauncherCN\1.2.8.2416\SilverPalaceLauncherCN.exe"
-DEFAULT_CLIENT = r"D:\Games\SilverPalaceLauncherCN\Silver Palace\SilverPalaceClient.exe"
 
 LAUNCHER_SETTLE_SEC = 4.0
 GAME_SETTLE_SEC = 4.0
@@ -190,7 +186,7 @@ def _discover_from_mxu_config(kind: str) -> list[Path]:
         if not cfg_path.is_file():
             continue
         try:
-            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            data = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
         except Exception:
             continue
         for inst in data.get("instances", []):
@@ -239,7 +235,10 @@ def _discover_from_registry_and_shortcuts(kind: str) -> list[Path]:
                                 blob = " ".join(vals.values()).lower()
                                 if "silverpalace" in blob or "白银之城" in blob:
                                     loc = vals.get("InstallLocation") or vals.get("DisplayIcon", "")
-                                    loc_path = Path(loc.split(",")[0].strip().strip('"'))
+                                    raw_loc = loc.split(",")[0].strip().strip('"')
+                                    if not raw_loc:
+                                        continue
+                                    loc_path = Path(raw_loc)
                                     base = loc_path if loc_path.is_dir() else loc_path.parent
                                     if base.exists():
                                         if kind == "launcher":
@@ -375,15 +374,26 @@ def wait_for_game_window(timeout_sec: int = GAME_TIMEOUT_SEC, exclude_pid: int =
     return None
 
 
+def resolve_exe_path(raw_path: str, kind: str) -> Path | None:
+    """Resolve user-configured executable path, falling back to auto-discovery if empty or stale."""
+    cleaned = raw_path.strip().strip('"')
+    if cleaned:
+        configured = Path(cleaned)
+        if configured.is_file():
+            return configured
+        log(f"配置的路径不存在（可能已随启动器更新变更），回退自动发现: {cleaned}")
+    return auto_find_exe(kind)
+
+
 def launch_game_window(opts: dict[str, Any], resource_dir: Path) -> int | None:
     """Launch Silver Palace via Official Launcher or Direct Client and wait for its UnrealWindow."""
     mode = str(opts.get("LaunchMode", "ViaLauncher"))
     if mode == "DirectClient":
         client_opt = opts.get("ClientPath", {})
         raw_path = client_opt.get("client_exe", "") if isinstance(client_opt, dict) else str(client_opt or "")
-        exe = Path(raw_path.strip().strip('"')) if raw_path.strip() else auto_find_exe("client")
+        exe = resolve_exe_path(raw_path, "client")
         if not exe or not exe.is_file():
-            log(f"未找到游戏客户端可执行文件: {raw_path or DEFAULT_CLIENT}")
+            log(f"未找到游戏客户端可执行文件（SilverPalaceClient.exe），已配置路径: {raw_path or '(空)'}")
             return None
         log(f"直接启动游戏客户端: {exe}")
         spawn_detached(exe)
@@ -393,9 +403,9 @@ def launch_game_window(opts: dict[str, Any], resource_dir: Path) -> int | None:
     if not launcher_hwnd:
         launcher_opt = opts.get("LauncherPath", {})
         raw_path = launcher_opt.get("launcher_exe", "") if isinstance(launcher_opt, dict) else str(launcher_opt or "")
-        exe = Path(raw_path.strip().strip('"')) if raw_path.strip() else auto_find_exe("launcher")
+        exe = resolve_exe_path(raw_path, "launcher")
         if not exe or not exe.is_file():
-            log(f"未找到官方启动器: {raw_path or DEFAULT_LAUNCHER}")
+            log(f"未找到官方启动器（SilverPalaceLauncherCN.exe），已配置路径: {raw_path or '(空)'}")
             return None
         log(f"正在拉起或唤出官方启动器: {exe}")
         spawn_detached(exe)
