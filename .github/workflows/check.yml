@@ -3,7 +3,8 @@ name: check
 on:
   push:
     branches:
-      - "**"
+      - "main"
+      - "release"
     paths:
       - ".github/workflows/check.yml"
       - "assets/**"
