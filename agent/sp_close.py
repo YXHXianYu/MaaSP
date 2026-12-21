@@ -10,7 +10,7 @@ import json
 import time
 from typing import Any
 
-from log_utils import get_logger
+from log_utils import emit_ui_notice, get_logger
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
@@ -19,6 +19,7 @@ from win32_utils import (
     find_launcher_windows,
     get_window_pid,
     is_pid_alive,
+    is_uipi_blocked,
     post_close,
     taskkill_image,
     taskkill_pid,
@@ -50,6 +51,14 @@ class SPCloseGamePC(CustomAction):
         logger.info("Start SP_CloseGamePC (close_launcher=%s)", close_launcher)
 
         game_hwnds = find_game_windows()
+        if any(is_uipi_blocked(h) for h in game_hwnds):
+            msg = (
+                "⚠️ 权限不足（Windows UIPI 拦截）：当前 MaaSP.exe 未以管理员身份运行，"
+                "无法关闭高权限《白银之城》游戏进程，已终止任务。请右键 MaaSP.exe →「以管理员身份运行」后重试！"
+            )
+            logger.error(msg)
+            emit_ui_notice(context, msg)
+            return CustomAction.RunResult(success=False)
         if not game_hwnds:
             logger.info("未检测到运行中的《白银之城》游戏窗口。")
         else:

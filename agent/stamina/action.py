@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from log_utils import get_logger
+from log_utils import emit_ui_notice, get_logger
 from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction
+from win32_utils import find_game_windows, is_uipi_blocked
 
 from stamina.catalog import (
     AUTO_PRIORITY_ORDER,
@@ -91,6 +92,17 @@ class SPStaminaDailyPrep(CustomAction):
     """End-to-end 30-stamina Training clearing action for MaaSP."""
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
+        for game_hwnd in find_game_windows(require_visible=True):
+            if is_uipi_blocked(game_hwnd):
+                msg = (
+                    "⚠️ 权限不足（Windows UIPI 拦截）：当前 MaaSP.exe 未以管理员身份运行，"
+                    "无法向高权限《白银之城》游戏窗口发送任何操作，已自动终止任务。"
+                    "请右键 MaaSP.exe →「以管理员身份运行」后重试！"
+                )
+                logger.error(msg)
+                emit_ui_notice(context, msg)
+                return CustomAction.RunResult(success=False)
+
         params = merge_action_params(context, argv.custom_action_param)
         target = str(params.get("target", "auto")).strip()
         raw_cat = str(params.get("category", "daily_prep")).strip()

@@ -17,7 +17,11 @@ IS_WINDOWS = sys.platform == "win32"
 
 WM_CLOSE = 0x0010
 SW_RESTORE = 9
+SM_CMONITORS = 80
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+TOKEN_QUERY = 0x0008
+TOKEN_ELEVATION_CLASS = 20
+ERROR_ACCESS_DENIED = 5
 STILL_ACTIVE = 259
 
 MOUSEEVENTF_MOVE = 0x0001
@@ -61,7 +65,8 @@ class _INPUT(ctypes.Structure):
 
 if IS_WINDOWS:
     _user32 = ctypes.windll.user32
-    _kernel32 = ctypes.windll.kernel32
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
     _shell32 = ctypes.windll.shell32
 
     _user32.IsWindowVisible.argtypes = [ctypes.c_void_p]
@@ -84,6 +89,8 @@ if IS_WINDOWS:
     _user32.PostMessageW.restype = ctypes.c_bool
     _user32.SendInput.argtypes = [ctypes.c_uint, ctypes.POINTER(_INPUT), ctypes.c_int]
     _user32.SendInput.restype = ctypes.c_uint
+    _user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+    _user32.GetSystemMetrics.restype = ctypes.c_int
 
     _kernel32.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_bool, ctypes.c_ulong]
     _kernel32.OpenProcess.restype = ctypes.c_void_p
@@ -92,6 +99,19 @@ if IS_WINDOWS:
     _kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
     _kernel32.CloseHandle.restype = ctypes.c_bool
 
+    _advapi32.OpenProcessToken.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_void_p)]
+    _advapi32.OpenProcessToken.restype = ctypes.c_bool
+    _advapi32.GetTokenInformation.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        ctypes.c_ulong,
+        ctypes.POINTER(ctypes.c_ulong),
+    ]
+    _advapi32.GetTokenInformation.restype = ctypes.c_bool
+
+    _shell32.IsUserAnAdmin.argtypes = []
+    _shell32.IsUserAnAdmin.restype = ctypes.c_bool
     _shell32.ShellExecuteW.argtypes = [
         ctypes.c_void_p,
         ctypes.c_wchar_p,
@@ -104,7 +124,95 @@ if IS_WINDOWS:
 else:  # pragma: no cover - non-Windows CI imports
     _user32 = None
     _kernel32 = None
+    _advapi32 = None
     _shell32 = None
+
+
+def is_admin() -> bool:
+    """Return True if running with Administrator privileges (or on non-Windows)."""
+    if not IS_WINDOWS:
+        return True
+    try:
+        return bool(_shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+def has_active_monitor() -> bool:
+    """Return True if at least one display monitor is active (or on non-Windows)."""
+    if not IS_WINDOWS:
+        return True
+    try:
+        return int(_user32.GetSystemMetrics(SM_CMONITORS)) > 0
+    except Exception:
+        return True
+
+
+def is_pid_elevated(pid: int) -> bool | None:
+    """Return whether `pid` runs with an elevated token, or None if indeterminate.
+
+    When the current process is NOT elevated and Windows returns ERROR_ACCESS_DENIED
+    while querying a live target process/token, treat the target as elevated because
+    Windows UIPI will block cross-privilege input either way.
+    """
+    if not IS_WINDOWS or pid <= 0:
+        return None
+    handle = _kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        err = ctypes.get_last_error()
+        if err == ERROR_ACCESS_DENIED and not is_admin():
+            return True
+        return None
+    token = ctypes.c_void_p(0)
+    try:
+        if not _advapi32.OpenProcessToken(handle, TOKEN_QUERY, ctypes.byref(token)):
+            err = ctypes.get_last_error()
+            if err == ERROR_ACCESS_DENIED and not is_admin():
+                return True
+            return None
+        elevation = ctypes.c_ulong(0)
+        ret_len = ctypes.c_ulong(0)
+        ok = _advapi32.GetTokenInformation(
+            token,
+            TOKEN_ELEVATION_CLASS,
+            ctypes.byref(elevation),
+            ctypes.sizeof(elevation),
+            ctypes.byref(ret_len),
+        )
+        if not ok:
+            return None
+        return bool(elevation.value)
+    except Exception:
+        return None
+    finally:
+        if token and token.value:
+            _kernel32.CloseHandle(token)
+        _kernel32.CloseHandle(handle)
+
+
+def is_uipi_blocked(hwnd: int) -> bool:
+    """Return True if current process lacks admin rights and target window is elevated."""
+    if not IS_WINDOWS or not hwnd or is_admin():
+        return False
+    pid = get_window_pid(hwnd)
+    if pid <= 0:
+        return False
+    return is_pid_elevated(pid) is True
+
+
+def select_largest_window(hwnds: list[int], min_w: int = 0, min_h: int = 0) -> int | None:
+    """Select the window handle with the largest client area satisfying (min_w, min_h)."""
+    best_hwnd: int | None = None
+    best_area = -1
+    for hwnd in hwnds:
+        cw, ch = get_client_size(hwnd)
+        if cw < min_w or ch < min_h:
+            continue
+        area = cw * ch
+        if area > best_area:
+            best_area = area
+            best_hwnd = hwnd
+    return best_hwnd
 
 
 def get_client_size(hwnd: int) -> tuple[int, int]:
