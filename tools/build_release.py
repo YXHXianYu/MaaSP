@@ -25,7 +25,6 @@ from pathlib import Path
 
 import jsonc
 
-
 ROOT = Path(__file__).resolve().parent.parent
 
 # Exclude dev/test bloat when copying standalone Python & site-packages
@@ -47,6 +46,7 @@ PYTHON_BASE_IGNORE = shutil.ignore_patterns(
     "libs",
     "Doc",
     "Scripts",
+    "site-packages",
 )
 
 SITE_PKGS_EXCLUDE_PREFIXES = (
@@ -163,7 +163,7 @@ def build_release(version: str) -> Path:
             shutil.copy2(item, target)
 
     print("[5/6] Writing release interface.json, README.md, LICENSE...")
-    with open(ROOT / "assets" / "interface.json", "r", encoding="utf-8") as f:
+    with open(ROOT / "assets" / "interface.json", encoding="utf-8") as f:
         iface = jsonc.load(f)
 
     iface["version"] = version.lstrip("v")
@@ -234,8 +234,14 @@ def build_release(version: str) -> Path:
     return zip_path
 
 
+def _read_interface_version() -> str:
+    with open(ROOT / "assets" / "interface.json", encoding="utf-8") as f:
+        iface = jsonc.load(f)
+    return str(iface.get("version") or "1.0.0")
+
+
 if __name__ == "__main__":
-    ver = sys.argv[1] if len(sys.argv) > 1 else "v0.3.1"
+    ver = sys.argv[1] if len(sys.argv) > 1 else _read_interface_version()
     if not ver.startswith("v"):
         ver = f"v{ver}"
     build_release(ver)

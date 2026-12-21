@@ -8,7 +8,7 @@
     "license": "MIT",
     "welcome": "欢迎使用 **MaaSP**！\n\n- 请以 **管理员权限** 运行 **MaaSP.exe**（与游戏客户端权限一致）。\n- 勾选 **「🚀 启动游戏 (PC)」** 后，即使游戏尚未打开，点击「开始任务」也会先自动拉起游戏，再连接窗口执行日常。\n- **历练清体力** 支持「日常筹备」「手法积累」「潜质探索」共 16 个 30 精力副本，仅消耗自然精力，严禁购买体力或使用恢复药剂；精力不足 30 点或副本未解锁时自动安全跳过。\n- 游戏建议使用 **简体中文 16:9 分辨率**（推荐 `1920x1080` 或 `2048x1152`），已兼容常见 16:10 屏幕。",
     "github": "https://github.com/YXHXianYu/MaaSP",
-    "version": "1.0.0-beta.1",
+    "version": "1.0.0-beta.2",
     "mirrorchyan_rid": "MaaSP",
     "mirrorchyan_multiplatform": true,
     "controller": [
@@ -46,8 +46,8 @@
     "resource": [
         {
             "name": "CN",
-            "label": "国服（简体中文）",
-            "description": "《白银之城》简体中文 PC 客户端资源包",
+            "label": "简体中文（国服 / 国际服）",
+            "description": "《白银之城》简体中文 PC 客户端资源包（兼容国服与国际服简体中文界面）",
             "path": [
                 "./resource"
             ]
@@ -180,13 +180,13 @@
         "LauncherPath": {
             "type": "input",
             "label": "启动器路径",
-            "description": "留空将自动检测常见路径，或手动选择 `SilverPalaceLauncherCN.exe`。",
+            "description": "留空将自动检测国服/国际服常见路径，或手动选择启动器可执行文件（如 `SilverPalaceLauncherCN.exe` / 国际服启动器 `.exe`）。",
             "inputs": [
                 {
                     "name": "launcher_exe",
                     "label": "Launcher 可执行文件",
                     "input_type": "file",
-                    "default": "D:\\Games\\SilverPalaceLauncherCN\\1.2.8.2416\\SilverPalaceLauncherCN.exe"
+                    "default": ""
                 }
             ]
         },
@@ -199,7 +199,7 @@
                     "name": "client_exe",
                     "label": "客户端可执行文件",
                     "input_type": "file",
-                    "default": "D:\\Games\\SilverPalaceLauncherCN\\Silver Palace\\SilverPalaceClient.exe"
+                    "default": ""
                 }
             ]
         },
@@ -209,20 +209,10 @@
             "default_case": "Yes",
             "cases": [
                 {
-                    "name": "Yes",
-                    "pipeline_override": {
-                        "SP_StartGame_ClickMonthlyCard": {
-                            "enabled": true
-                        }
-                    }
+                    "name": "Yes"
                 },
                 {
-                    "name": "No",
-                    "pipeline_override": {
-                        "SP_StartGame_ClickMonthlyCard": {
-                            "enabled": false
-                        }
-                    }
+                    "name": "No"
                 }
             ]
         },
@@ -801,6 +791,30 @@
                 }
             ]
         },
+        "PassFreeRewards": {
+            "type": "switch",
+            "label": "领取行录免费档",
+            "description": "仅识别底部黑色「一键收取」，绝不触碰右侧解锁付费或顶部等级购买。",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Pass_GoRewardsTab": {
+                            "enabled": true
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Pass_GoRewardsTab": {
+                            "enabled": false
+                        }
+                    }
+                }
+            ]
+        },
         "CloseGameCloseLauncher": {
             "type": "switch",
             "label": "同时关闭官方启动器",
@@ -824,30 +838,6 @@
                             "attach": {
                                 "close_launcher": false
                             }
-                        }
-                    }
-                }
-            ]
-        },
-        "PassFreeRewards": {
-            "type": "switch",
-            "label": "领取行录免费档",
-            "description": "仅识别底部黑色「一键收取」，绝不触碰右侧解锁付费或顶部等级购买。",
-            "default_case": "Yes",
-            "cases": [
-                {
-                    "name": "Yes",
-                    "pipeline_override": {
-                        "SP_Pass_GoRewardsTab": {
-                            "enabled": true
-                        }
-                    }
-                },
-                {
-                    "name": "No",
-                    "pipeline_override": {
-                        "SP_Pass_GoRewardsTab": {
-                            "enabled": false
                         }
                     }
                 }

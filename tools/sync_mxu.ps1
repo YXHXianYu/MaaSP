@@ -65,7 +65,7 @@ if (-not (Test-Path $cfgPath)) {
             helpImproveSoftware = $true
         }
     } | ConvertTo-Json -Depth 5
-    Set-Content -Path $cfgPath -Value $defaultCfg -Encoding UTF8
+    [System.IO.File]::WriteAllText($cfgPath, $defaultCfg, [System.Text.UTF8Encoding]::new($false))
     Write-Output "Created default config with minimizeToTray=true at: $cfgPath"
 }
 

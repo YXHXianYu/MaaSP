@@ -1,0 +1,6 @@
+# MaaSP development, validation & test dependencies
+-r requirements.txt
+jsonschema>=4.23.0
+referencing>=0.35.0
+ruff>=0.8.0
+pytest>=8.0.0

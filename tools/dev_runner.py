@@ -3,14 +3,14 @@ Local MaaFramework runner & interactive test utility for MaaSP.
 
 Usage:
     # Run a pipeline task on the detected Silver Palace window:
-    .venv/Scripts/python.exe tools/dev_runner.py run --task DailyAll
+    .venv/Scripts/python.exe tools/dev_runner.py run --task SP_ClaimMail
 
     # Capture a single screenshot to samples/:
     .venv/Scripts/python.exe tools/dev_runner.py snap --out samples/screen.png
 
-    # Send a test click or key to verify input delivery:
-    .venv/Scripts/python.exe tools/dev_runner.py click --x 960 --y 540 --mouse Seize
-    .venv/Scripts/python.exe tools/dev_runner.py key --vk 27 --keyboard Seize
+    # Send a test click or key to verify input delivery (global flags go before subcommand):
+    .venv/Scripts/python.exe tools/dev_runner.py --mouse Seize click --x 960 --y 540
+    .venv/Scripts/python.exe tools/dev_runner.py --keyboard Seize key --vk 27
 """
 
 from __future__ import annotations
@@ -95,8 +95,8 @@ def main() -> int:
     parser.add_argument("--cls", default="UnrealWindow")
     parser.add_argument("--hwnd", type=lambda s: int(s, 0), default=0)
     parser.add_argument("--screencap", default="FramePool")
-    parser.add_argument("--mouse", default="PostMessageWithCursorPos")
-    parser.add_argument("--keyboard", default="PostMessageWithCursorPos")
+    parser.add_argument("--mouse", default="Seize")
+    parser.add_argument("--keyboard", default="Seize")
 
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -140,7 +140,8 @@ def main() -> int:
         print(f"Saved {w}x{h} screenshot to {out_path}")
         if args.ocr:
             res = Resource()
-            assert res.post_bundle(ROOT / "assets" / "resource").wait().succeeded
+            if not res.post_bundle(ROOT / "assets" / "resource").wait().succeeded:
+                raise RuntimeError("Failed to load resource bundle from assets/resource")
             tasker = Tasker()
             tasker.bind(res, ctrl)
             detail = tasker.post_task(
@@ -172,7 +173,7 @@ def main() -> int:
         tasker = Tasker()
         tasker.bind(res, ctrl)
         if args.cmd == "run-interface":
-            with open(ROOT / "assets" / "interface.json", "r", encoding="utf-8") as f:
+            with open(ROOT / "assets" / "interface.json", encoding="utf-8") as f:
                 iface = jsonc.load(f)
             matched = [t for t in iface.get("task", []) if t.get("name") == args.name]
             if not matched:

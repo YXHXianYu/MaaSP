@@ -3,18 +3,27 @@ name: check
 on:
   push:
     branches:
-      - "**"
+      - "main"
+      - "release"
     paths:
       - ".github/workflows/check.yml"
       - "assets/**"
-      - "**.py"
+      - "agent/**"
+      - "tools/**"
+      - "tests/**"
+      - "requirements*.txt"
+      - "pyproject.toml"
   pull_request:
     branches:
       - "**"
     paths:
       - ".github/workflows/check.yml"
       - "assets/**"
-      - "**.py"
+      - "agent/**"
+      - "tools/**"
+      - "tests/**"
+      - "requirements*.txt"
+      - "pyproject.toml"
   workflow_dispatch:
 
 jobs:
@@ -25,8 +34,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Use Node
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
 
@@ -35,12 +43,36 @@ jobs:
           npm ci
           npx @nekosu/maa-tools check
 
-      - name: Install maafw
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --upgrade maafw --pre
+          python -m pip install -r requirements-dev.txt
 
       - name: Validate JSON Schema
         run: |
-          python -m pip install jsonschema==4.26.0 referencing==0.37.0
-          python tools/validate_schema.py --schema-dir deps/tools --resource-dirs assets/resource --exclude-dirs assets/resource/announcement --interface-files assets/interface.json
+          python tools/validate_schema.py --schema-dir deps/tools --resource-dirs assets/resource --interface-files assets/interface.json
+
+      - name: Check MaaFramework resource bundle
+        run: |
+          python tools/check_resource.py assets/resource
+
+      - name: Lint & compile Python
+        run: |
+          ruff check agent tools $( [ -d tests ] && echo tests )
+          python -m compileall -q agent tools
+
+      - name: Guard against hardcoded local paths
+        run: |
+          if grep -rnE '([A-Za-z]:\\\\(Games|Users)|/Users/)' assets/ agent/; then
+            echo "::error::Hardcoded machine-specific path detected in assets/ or agent/!"
+            exit 1
+          fi
+
+      - name: Run unit tests
+        if: hashFiles('tests/test_*.py') != ''
+        run: |
+          pytest

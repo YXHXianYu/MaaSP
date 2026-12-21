@@ -1,7 +1,7 @@
 """
 Win32 window, screencap, OCR, and input probe script for MaaSP (Silver Palace).
 Run with:
-    .venv/Scripts/python.exe tools/probe_win32.py [--keyword 白银之城] [--ocr] [--save samples/probe.png]
+    .venv/Scripts/python.exe tools/probe_win32.py [--keyword SilverPalace] [--ocr] [--out-dir samples/probe]
 """
 
 from __future__ import annotations

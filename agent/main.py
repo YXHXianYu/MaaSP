@@ -3,14 +3,14 @@
 import sys
 from pathlib import Path
 
+from maa.agent.agent_server import AgentServer
+
 _AGENT_DIR = str(Path(__file__).resolve().parent)
 if _AGENT_DIR not in sys.path:
     sys.path.insert(0, _AGENT_DIR)
 
-from maa.agent.agent_server import AgentServer
-
-import sp_close  # noqa: F401 - registers SP_CloseGamePC custom action
-import sp_stamina  # noqa: F401 - registers SP_StaminaDailyPrep custom action
+import sp_close  # noqa: E402, F401 - registers SP_CloseGamePC custom action
+import sp_stamina  # noqa: E402, F401 - registers SP_StaminaDailyPrep custom action
 
 
 def main() -> None:

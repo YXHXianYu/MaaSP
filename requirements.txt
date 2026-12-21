@@ -1,0 +1,6 @@
+# MaaSP runtime dependencies (Python 3.12+)
+maafw>=6.0.0
+maaagentbinary>=1.0.0
+opencv-python-headless>=4.10.0
+numpy>=2.0.0
+json-with-comments>=1.2.0
