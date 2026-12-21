@@ -244,6 +244,67 @@ def auto_find_exe(kind: str) -> Path | None:
     return None
 
 
+def build_launcher_flow_override(timeout_ms: int = 180000) -> dict[str, Any]:
+    """Build PreTask launcher pipeline override with smart waiting for updates & manual login."""
+    return {
+        "PreTask_LauncherFlow": {
+            "recognition": "DirectHit",
+            "action": "DoNothing",
+            "timeout": timeout_ms,
+            "next": [
+                "PreTask_ClickStart",
+                "[JumpBack]PreTask_ClickUpdate",
+                "[JumpBack]PreTask_WaitDownloading",
+                "[JumpBack]PreTask_WaitLauncherLogin",
+                "[JumpBack]PreTask_DismissLauncherError",
+            ],
+        },
+        "PreTask_ClickStart": {
+            "recognition": "OCR",
+            "roi": [840, 500, 0, 160],
+            "expected": "开始游戏",
+            "action": "Click",
+            "post_delay": 2500,
+        },
+        "PreTask_ClickUpdate": {
+            "recognition": "OCR",
+            "roi": [840, 500, 0, 160],
+            "expected": "更新游戏|立即更新|获取游戏",
+            "action": "Click",
+            "post_delay": 3000,
+            "max_hit": 2,
+        },
+        "PreTask_WaitDownloading": {
+            "recognition": "OCR",
+            "roi": [200, 480, 750, 220],
+            "expected": "下载中|正在下载|解压中|校验中|更新中",
+            "action": "DoNothing",
+            "post_delay": 5000,
+            "focus": {
+                "Node.Recognition.Succeeded": "检测到启动器正在下载/更新资源，耐心等待完成...",
+            },
+        },
+        "PreTask_WaitLauncherLogin": {
+            "recognition": "OCR",
+            "roi": [200, 120, 750, 520],
+            "expected": "扫码登录|手机号登录|一键登录|验证码|账号登录",
+            "action": "DoNothing",
+            "post_delay": 5000,
+            "focus": {
+                "Node.Recognition.Succeeded": "检测到启动器登录/验证界面，请手动登录后自动继续...",
+            },
+        },
+        "PreTask_DismissLauncherError": {
+            "recognition": "OCR",
+            "roi": [420, 320, 440, 220],
+            "expected": "确认|确定|重试",
+            "action": "Click",
+            "post_delay": 2000,
+            "max_hit": 2,
+        },
+    }
+
+
 def click_start_in_launcher(launcher_hwnd: int, resource_dir: Path) -> bool:
     restore_window(launcher_hwnd)
     time.sleep(1.5)
@@ -269,41 +330,24 @@ def click_start_in_launcher(launcher_hwnd: int, resource_dir: Path) -> bool:
         log("Tasker 初始化失败")
         return False
 
-    log("正在识别启动器中的「开始游戏」或「更新」按钮...")
-    detail = tasker.post_task(
-        "PreTask_LauncherFlow",
-        {
-            "PreTask_LauncherFlow": {
-                "recognition": "DirectHit",
-                "action": "DoNothing",
-                "timeout": 30000,
-                "next": [
-                    "PreTask_ClickStart",
-                    "[JumpBack]PreTask_DismissLauncherError",
-                ],
-            },
-            "PreTask_ClickStart": {
-                "recognition": "OCR",
-                "roi": [840, 500, 0, 160],
-                "expected": "开始游戏",
-                "action": "Click",
-                "post_delay": 2500,
-            },
-            "PreTask_DismissLauncherError": {
-                "recognition": "OCR",
-                "roi": [420, 320, 440, 220],
-                "expected": "确认|确定|重试",
-                "action": "Click",
-                "post_delay": 2000,
-                "max_hit": 2,
-            },
-        },
-    ).wait().get()
+    log("正在识别启动器中的「开始游戏」或「更新 / 登录」状态...")
+    detail = tasker.post_task("PreTask_LauncherFlow", build_launcher_flow_override()).wait().get()
 
     hit = bool(detail and any(n.name == "PreTask_ClickStart" and n.completed for n in detail.nodes))
     if hit:
         log("已点击启动器「开始游戏」")
         return True
+
+    saw_wait_state = bool(
+        detail
+        and any(
+            n.name in ("PreTask_WaitDownloading", "PreTask_WaitLauncherLogin") and n.completed
+            for n in detail.nodes
+        )
+    )
+    if saw_wait_state:
+        log("启动器仍处于下载更新或等待手动登录状态，跳过盲点回退以防误触")
+        return False
 
     lw, lh = get_client_size(launcher_hwnd)
     norm_w = round(720 * lw / lh) if lw > 0 and lh > 0 else 1280
@@ -384,6 +428,64 @@ def launch_game_window(opts: dict[str, Any], resource_dir: Path) -> int | None:
     return wait_for_game_window(GAME_TIMEOUT_SEC)
 
 
+def build_enter_world_override(auto_monthly_card: bool = True, timeout_ms: int = 240000) -> dict[str, Any]:
+    """Build SP_StartGame override handling hot-update restarts, patch downloads, and manual login waits."""
+    return {
+        "SP_StartGame": {
+            "timeout": timeout_ms,
+            "next": [
+                "SP_InMainWorld_Check",
+                "SP_InEscMenu_Check",
+                "SP_StartGame_HotUpdateRestart",
+                "[JumpBack]SP_StartGame_WaitManualLogin",
+                "[JumpBack]SP_StartGame_WaitDownloading",
+                "[JumpBack]SP_StartGame_ClickMonthlyCard",
+                "[JumpBack]SP_StartGame_DismissOverlay",
+                "[JumpBack]SP_StartGame_ClickToStart",
+                "[JumpBack]SP_StartGame_TitleIdleWake",
+                "[JumpBack]SP_StartGame_WaitLoading",
+            ],
+        },
+        "SP_StartGame_HotUpdateRestart": {
+            "recognition": "OCR",
+            "roi": [340, 220, 600, 300],
+            "expected": "重新启动游戏|更新已完成",
+            "action": "DoNothing",
+            "next": ["SP_StartGame_HotUpdateConfirm"],
+        },
+        "SP_StartGame_HotUpdateConfirm": {
+            "recognition": "OCR",
+            "roi": [460, 400, 360, 150],
+            "expected": "确认|确定",
+            "action": "Click",
+            "post_delay": 2500,
+        },
+        "SP_StartGame_WaitManualLogin": {
+            "recognition": "OCR",
+            "roi": [200, 120, 750, 520],
+            "expected": "扫码登录|手机号登录|一键登录|验证码|账号登录",
+            "action": "DoNothing",
+            "post_delay": 5000,
+            "focus": {
+                "Node.Recognition.Succeeded": "检测到登录/验证界面，等待手动登录完成后自动继续...",
+            },
+        },
+        "SP_StartGame_WaitDownloading": {
+            "recognition": "OCR",
+            "roi": [200, 480, 750, 220],
+            "expected": "正在下载|资源下载|解压中|校验资源|更新资源",
+            "action": "DoNothing",
+            "post_delay": 5000,
+            "focus": {
+                "Node.Recognition.Succeeded": "检测到客户端正在下载/解压资源，耐心等待完成...",
+            },
+        },
+        "SP_StartGame_ClickMonthlyCard": {
+            "enabled": auto_monthly_card,
+        },
+    }
+
+
 def enter_main_world(
     game_hwnd: int,
     resource_dir: Path,
@@ -426,38 +528,7 @@ def enter_main_world(
             log("Tasker 初始化失败")
             return False
 
-        override: dict[str, Any] = {
-            "SP_StartGame": {
-                "timeout": 150000,
-                "next": [
-                    "SP_InMainWorld_Check",
-                    "SP_InEscMenu_Check",
-                    "SP_StartGame_HotUpdateRestart",
-                    "[JumpBack]SP_StartGame_ClickMonthlyCard",
-                    "[JumpBack]SP_StartGame_DismissOverlay",
-                    "[JumpBack]SP_StartGame_ClickToStart",
-                    "[JumpBack]SP_StartGame_TitleIdleWake",
-                    "[JumpBack]SP_StartGame_WaitLoading",
-                ],
-            },
-            "SP_StartGame_HotUpdateRestart": {
-                "recognition": "OCR",
-                "roi": [340, 220, 600, 300],
-                "expected": "重新启动游戏|更新已完成",
-                "action": "DoNothing",
-                "next": ["SP_StartGame_HotUpdateConfirm"],
-            },
-            "SP_StartGame_HotUpdateConfirm": {
-                "recognition": "OCR",
-                "roi": [460, 400, 360, 150],
-                "expected": "确认|确定",
-                "action": "Click",
-                "post_delay": 2500,
-            },
-            "SP_StartGame_ClickMonthlyCard": {
-                "enabled": auto_monthly_card,
-            },
-        }
+        override = build_enter_world_override(auto_monthly_card=auto_monthly_card)
         job = tasker.post_task("SP_StartGame", override).wait()
         detail = job.get()
         if detail and any(n.name == "SP_StartGame_HotUpdateConfirm" and n.completed for n in detail.nodes):
