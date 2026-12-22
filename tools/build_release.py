@@ -199,7 +199,7 @@ def build_release(version: str) -> Path:
         (
             "AgentServer mode",
             "import sys; sys.path.insert(0, 'agent'); "
-            "import cv2, numpy, sp_stamina, sp_close; "
+            "import cv2, numpy, sp_stamina, sp_coffee, sp_close; "
             "print('AGENT_OK')",
         ),
         (

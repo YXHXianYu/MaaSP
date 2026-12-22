@@ -8,7 +8,7 @@
     "license": "MIT",
     "welcome": "欢迎使用 **MaaSP**！\n\n- 请以 **管理员权限** 运行 **MaaSP.exe**（与游戏客户端权限一致）。\n- 勾选 **「🚀 启动游戏 (PC)」** 后，即使游戏尚未打开，点击「开始任务」也会先自动拉起游戏，再连接窗口执行日常。\n- **历练清体力** 支持「日常筹备」「手法积累」「潜质探索」共 16 个 30 精力副本，仅消耗自然精力，严禁购买体力或使用恢复药剂；精力不足 30 点或副本未解锁时自动安全跳过。\n- 游戏建议使用 **简体中文 16:9 分辨率**（推荐 `1920x1080` 或 `2048x1152`），已兼容常见 16:10 屏幕。",
     "github": "https://github.com/YXHXianYu/MaaSP",
-    "version": "1.0.1-beta.1",
+    "version": "1.1.0",
     "mirrorchyan_rid": "MaaSP",
     "mirrorchyan_multiplatform": true,
     "controller": [
@@ -82,13 +82,23 @@
         {
             "name": "ClaimStamina",
             "label": "⚔️ 历练清体力",
-            "description": "支持日常筹备、手法积累（技能材料）与潜质探索（突破材料），自动选最高已解锁难度刷本。仅消耗自然精力，不足 30 点安全跳过。",
+            "description": "支持日常筹备、手法积累（技能材料）与潜质探索（突破材料），默认平均刷取全部已解锁本，也支持单本专刷或自定义多选平均刷取。仅消耗自然精力，不足 30 点安全跳过。",
             "entry": "SP_ClaimStamina",
             "option": [
                 "StaminaCategory",
                 "StaminaBudget",
                 "StaminaPreferDouble",
                 "StaminaAutoCombat"
+            ]
+        },
+        {
+            "name": "ClearIdleSchedule",
+            "label": "☕ 空闲行程",
+            "description": "通过咖啡工坊自动清除溢出的空闲行程，确保结束后空闲行程余额不超过设定上限（默认 ≤ 240 防溢出）。余额未超上限时秒跳，绝不购买或使用恢复道具。",
+            "entry": "SP_ClearIdleSchedule",
+            "option": [
+                "CoffeeTargetRemain",
+                "CoffeeMode"
             ]
         },
         {
@@ -216,6 +226,121 @@
                 }
             ]
         },
+        "CoffeeTargetRemain": {
+            "type": "select",
+            "label": "保留上限",
+            "description": "任务完成后确保空闲行程余额 ≤ 设定值（上限 300，每 24 小时自然回复 60 点；默认留 240 点防溢出，未超上限自动跳过）。",
+            "default_case": "Keep240",
+            "cases": [
+                {
+                    "name": "Keep240",
+                    "label": "≤ 240 防溢出",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgTargetRemain": {
+                            "attach": {
+                                "target_remain": 240
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Keep200",
+                    "label": "≤ 200 点",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgTargetRemain": {
+                            "attach": {
+                                "target_remain": 200
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Keep180",
+                    "label": "≤ 180 点",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgTargetRemain": {
+                            "attach": {
+                                "target_remain": 180
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Keep120",
+                    "label": "≤ 120 点",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgTargetRemain": {
+                            "attach": {
+                                "target_remain": 120
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Keep60",
+                    "label": "≤ 60 点",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgTargetRemain": {
+                            "attach": {
+                                "target_remain": 60
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Keep0",
+                    "label": "全部清完",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgTargetRemain": {
+                            "attach": {
+                                "target_remain": 0
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "CoffeeMode": {
+            "type": "select",
+            "label": "营业模式",
+            "description": "优先峰值营业（2点/份，可精确控余量）；若账号尚未通关日常 7 关解锁峰值，自动回退刷最高已解锁日常关。",
+            "default_case": "AutoPeak",
+            "cases": [
+                {
+                    "name": "AutoPeak",
+                    "label": "自动峰值优先",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgMode": {
+                            "attach": {
+                                "mode": "auto_peak"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Daily",
+                    "label": "日常最高关",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgMode": {
+                            "attach": {
+                                "mode": "daily"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "PeakOnly",
+                    "label": "仅峰值营业",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgMode": {
+                            "attach": {
+                                "mode": "peak"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
         "StaminaCategory": {
             "type": "select",
             "label": "历练分类",
@@ -269,16 +394,17 @@
         "StaminaTarget": {
             "type": "select",
             "label": "目标副本",
-            "description": "自动选择按「资金筹集 → 实战锻炼 → 动机分析」顺序寻找已解锁传送点。",
+            "description": "默认将本次预算平均分配给全部已解锁日常筹备本（余数按日期轮换，未解锁自动跳过并重分）；也可指定单本专刷或自定义多选平均刷取。",
             "default_case": "AutoUnlocked",
             "cases": [
                 {
                     "name": "AutoUnlocked",
-                    "label": "自动选择",
+                    "label": "全部平均刷取",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
-                                "target": "auto",
+                                "target": "even_all",
+                                "mode": "even",
                                 "fallback_unlocked": true
                             }
                         }
@@ -286,12 +412,78 @@
                 },
                 {
                     "name": "Money",
-                    "label": "资金筹集",
+                    "label": "资金筹集（盎司）",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "money",
+                                "mode": "single",
                                 "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CombatExp",
+                    "label": "实战锻炼（角色经验）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "combat_exp",
+                                "mode": "single",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "WeaponExp",
+                    "label": "动机分析（武器经验）",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "weapon_exp",
+                                "mode": "single",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CustomEven",
+                    "label": "自定义平均刷取",
+                    "option": [
+                        "StaminaDailyCustomTargets"
+                    ],
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "even_custom",
+                                "mode": "even",
+                                "fallback_unlocked": true
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "StaminaDailyCustomTargets": {
+            "type": "checkbox",
+            "label": "自定义副本",
+            "description": "勾选要参与平均刷取的日常筹备本（未勾选时自动回退为全部已解锁均分）。",
+            "default_case": [
+                "Money",
+                "CombatExp",
+                "WeaponExp"
+            ],
+            "cases": [
+                {
+                    "name": "Money",
+                    "label": "资金筹集",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "money": true
                             }
                         }
                     }
@@ -300,10 +492,9 @@
                     "name": "CombatExp",
                     "label": "实战锻炼",
                     "pipeline_override": {
-                        "SP_Stamina_CfgTarget": {
+                        "SP_Stamina_CfgCustomTargets": {
                             "attach": {
-                                "target": "combat_exp",
-                                "fallback_unlocked": false
+                                "combat_exp": true
                             }
                         }
                     }
@@ -312,10 +503,9 @@
                     "name": "WeaponExp",
                     "label": "动机分析",
                     "pipeline_override": {
-                        "SP_Stamina_CfgTarget": {
+                        "SP_Stamina_CfgCustomTargets": {
                             "attach": {
-                                "target": "weapon_exp",
-                                "fallback_unlocked": false
+                                "weapon_exp": true
                             }
                         }
                     }
@@ -325,9 +515,22 @@
         "StaminaSkillTarget": {
             "type": "select",
             "label": "目标副本",
-            "description": "选择角色手法钻研（技能）材料本（须已解锁传送点）。",
-            "default_case": "SkillHero",
+            "description": "默认平均刷取全部已解锁手法积累（技能材料）本；也可指定单本专刷或自定义多选平均刷取。",
+            "default_case": "EvenAll",
             "cases": [
+                {
+                    "name": "EvenAll",
+                    "label": "全部平均刷取",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "even_all",
+                                "mode": "even",
+                                "fallback_unlocked": true
+                            }
+                        }
+                    }
+                },
                 {
                     "name": "SkillHero",
                     "label": "英雄的道路",
@@ -335,6 +538,7 @@
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "skill_hero",
+                                "mode": "single",
                                 "fallback_unlocked": false
                             }
                         }
@@ -347,6 +551,7 @@
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "skill_guard",
+                                "mode": "single",
                                 "fallback_unlocked": false
                             }
                         }
@@ -359,6 +564,7 @@
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "skill_killer",
+                                "mode": "single",
                                 "fallback_unlocked": false
                             }
                         }
@@ -371,6 +577,7 @@
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "skill_dead",
+                                "mode": "single",
                                 "fallback_unlocked": false
                             }
                         }
@@ -383,6 +590,7 @@
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "skill_savior",
+                                "mode": "single",
                                 "fallback_unlocked": false
                             }
                         }
@@ -395,7 +603,101 @@
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "skill_witness",
+                                "mode": "single",
                                 "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CustomEven",
+                    "label": "自定义平均刷取",
+                    "option": [
+                        "StaminaSkillCustomTargets"
+                    ],
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "even_custom",
+                                "mode": "even",
+                                "fallback_unlocked": true
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "StaminaSkillCustomTargets": {
+            "type": "checkbox",
+            "label": "自定义副本",
+            "description": "勾选要参与平均刷取的手法积累本（未解锁副本自动跳过并将配额重分给其余已选本）。",
+            "default_case": [
+                "SkillHero",
+                "SkillGuard"
+            ],
+            "cases": [
+                {
+                    "name": "SkillHero",
+                    "label": "英雄的道路",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "skill_hero": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "SkillGuard",
+                    "label": "护卫的刚韧",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "skill_guard": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "SkillKiller",
+                    "label": "凶手的执意",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "skill_killer": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "SkillDead",
+                    "label": "亡者的谕示",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "skill_dead": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "SkillSavior",
+                    "label": "救星的援手",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "skill_savior": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "SkillWitness",
+                    "label": "证人的裁决",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "skill_witness": true
                             }
                         }
                     }
@@ -405,9 +707,22 @@
         "StaminaAscensionTarget": {
             "type": "select",
             "label": "目标副本",
-            "description": "选择角色潜质突破材料本（须已解锁传送点）。",
-            "default_case": "AscBurn",
+            "description": "默认平均刷取全部已解锁潜质探索（突破材料）本；也可指定单本专刷或自定义多选平均刷取。",
+            "default_case": "EvenAll",
             "cases": [
+                {
+                    "name": "EvenAll",
+                    "label": "全部平均刷取",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "even_all",
+                                "mode": "even",
+                                "fallback_unlocked": true
+                            }
+                        }
+                    }
+                },
                 {
                     "name": "AscBurn",
                     "label": "燃烧实验",
@@ -415,6 +730,7 @@
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "asc_burn",
+                                "mode": "single",
                                 "fallback_unlocked": false
                             }
                         }
@@ -427,6 +743,7 @@
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "asc_freeze",
+                                "mode": "single",
                                 "fallback_unlocked": false
                             }
                         }
@@ -439,6 +756,7 @@
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "asc_shock",
+                                "mode": "single",
                                 "fallback_unlocked": false
                             }
                         }
@@ -451,6 +769,7 @@
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "asc_gravity",
+                                "mode": "single",
                                 "fallback_unlocked": false
                             }
                         }
@@ -463,6 +782,7 @@
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "asc_radiation",
+                                "mode": "single",
                                 "fallback_unlocked": false
                             }
                         }
@@ -475,6 +795,7 @@
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "asc_purify",
+                                "mode": "single",
                                 "fallback_unlocked": false
                             }
                         }
@@ -487,7 +808,112 @@
                         "SP_Stamina_CfgTarget": {
                             "attach": {
                                 "target": "asc_corrupt",
+                                "mode": "single",
                                 "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CustomEven",
+                    "label": "自定义平均刷取",
+                    "option": [
+                        "StaminaAscensionCustomTargets"
+                    ],
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "even_custom",
+                                "mode": "even",
+                                "fallback_unlocked": true
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "StaminaAscensionCustomTargets": {
+            "type": "checkbox",
+            "label": "自定义副本",
+            "description": "勾选要参与平均刷取的潜质探索本（未解锁副本自动跳过并将配额重分给其余已选本）。",
+            "default_case": [
+                "AscBurn",
+                "AscFreeze"
+            ],
+            "cases": [
+                {
+                    "name": "AscBurn",
+                    "label": "燃烧实验",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "asc_burn": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "AscFreeze",
+                    "label": "凝结实验",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "asc_freeze": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "AscShock",
+                    "label": "电激实验",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "asc_shock": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "AscGravity",
+                    "label": "重力实验",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "asc_gravity": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "AscRadiation",
+                    "label": "辐射实验",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "asc_radiation": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "AscPurify",
+                    "label": "纯化实验",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "asc_purify": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "AscCorrupt",
+                    "label": "腐化实验",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "asc_corrupt": true
                             }
                         }
                     }
@@ -905,6 +1331,14 @@
                     }
                 },
                 {
+                    "name": "ClearIdleSchedule",
+                    "enabled": true,
+                    "option": {
+                        "CoffeeTargetRemain": "Keep240",
+                        "CoffeeMode": "AutoPeak"
+                    }
+                },
+                {
                     "name": "ClaimMail",
                     "enabled": true,
                     "option": {
@@ -1023,6 +1457,14 @@
                         "StaminaBudget": "Max240",
                         "StaminaPreferDouble": "Yes",
                         "StaminaAutoCombat": "Yes"
+                    }
+                },
+                {
+                    "name": "ClearIdleSchedule",
+                    "enabled": true,
+                    "option": {
+                        "CoffeeTargetRemain": "Keep240",
+                        "CoffeeMode": "AutoPeak"
                     }
                 },
                 {

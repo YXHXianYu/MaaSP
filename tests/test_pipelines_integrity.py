@@ -63,9 +63,9 @@ def test_pipeline_references_and_no_orphan_nodes() -> None:
             for raw_ref in nodes[cur].get(field, []) or []:
                 stack.append(_clean_ref(raw_ref))
 
-    # Also mark SP_Stamina_Cfg* & SP_CloseGame_Cfg nodes read directly by CustomActions
+    # Also mark SP_Stamina_Cfg*, SP_Coffee_Cfg* & SP_CloseGame_Cfg nodes read directly by CustomActions
     for name in nodes:
-        if name.startswith(("SP_Stamina_Cfg", "SP_CloseGame_Cfg")):
+        if name.startswith(("SP_Stamina_Cfg", "SP_Coffee_Cfg", "SP_CloseGame_Cfg")):
             visited.add(name)
 
     orphans = sorted(set(nodes) - visited)
