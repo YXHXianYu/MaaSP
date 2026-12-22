@@ -7,9 +7,11 @@
 | 文件 / 目录 | 运行阶段 | 核心职责 |
 | :--- | :--- | :--- |
 | `pretask_launch.py` | MXU PreTask（连接窗口前） | WMI 脱离拉起启动器/客户端、自动发现安装路径（失效自动回退）、热更新重启、前台过标题页与小月卡 |
-| `main.py` | `AgentServer` 入口 | 注册 `sp_stamina` 与 `sp_close` 自定义动作并启动 `AgentServer` |
+| `main.py` | `AgentServer` 入口 | 注册 `sp_stamina`、`sp_coffee` 与 `sp_close` 自定义动作并启动 `AgentServer` |
 | `stamina/` | `SP_StaminaDailyPrep` | 模块化清体力包：`catalog.py`（16 本目录）、`session.py`（视觉/安全守卫）、`navigation.py`（导航/选难）、`flash_detector.py`（高频视觉黄光化解/红光闪避检测）、`combat.py`（可抢占战斗/动态信标转向/结算）、`action.py`（主编排） |
 | `sp_stamina.py` | 兼容门面 | 重导出 `stamina/`，保证 `import sp_stamina` 与打包自检无缝兼容 |
+| `coffee/` | `SP_CoffeeIdleClear` | 模块化咖啡工坊空闲行程防溢出包：`config.py`（720p 布局与安全红线）、`engine.py`（SIFT+HSV 配方匹配与 Step 3/4 实时控制，改编自 MIT `sp-auto-coffee`）、`navigation.py`（城中动向查余额/传送/选模式）、`settlement.py`（保留上限份额计算与安全单次领奖）、`action.py`（主编排） |
+| `sp_coffee.py` | 兼容门面 | 重导出 `coffee/`，注册 `SP_CoffeeIdleClear` |
 | `sp_close.py` | `SP_CloseGamePC` | 通过 Win32 `WM_CLOSE` 优雅退出客户端（验证 PID 退出，可选顺带关闭官方启动器） |
 | `win32_utils.py` | 共享底座 | 64 位安全 `ctypes` 窗口/进程查找、前台激活、`SendInput` 键鼠输入与无黑框 `taskkill` |
 | `log_utils.py` | 共享日志 | 统一 Python `logging` 输出格式 `[MaaSP.<module> HH:MM:SS]` |
