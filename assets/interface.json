@@ -8,7 +8,7 @@
     "license": "MIT",
     "welcome": "欢迎使用 **MaaSP**！\n\n- 请以 **管理员权限** 运行 **MaaSP.exe**（与游戏客户端权限一致）。\n- 勾选 **「🚀 启动游戏 (PC)」** 后，即使游戏尚未打开，点击「开始任务」也会先自动拉起游戏，再连接窗口执行日常。\n- **历练清体力** 支持「日常筹备」「手法积累」「潜质探索」共 16 个 30 精力副本，仅消耗自然精力，严禁购买体力或使用恢复药剂；精力不足 30 点或副本未解锁时自动安全跳过。\n- 游戏建议使用 **简体中文 16:9 分辨率**（推荐 `1920x1080` 或 `2048x1152`），已兼容常见 16:10 屏幕。",
     "github": "https://github.com/YXHXianYu/MaaSP",
-    "version": "1.0.0",
+    "version": "1.0.1-beta.1",
     "mirrorchyan_rid": "MaaSP",
     "mirrorchyan_multiplatform": true,
     "controller": [
@@ -599,11 +599,14 @@
         "StaminaAutoCombat": {
             "type": "switch",
             "label": "自动战斗",
-            "description": "开启后自动中键锁定、连击输出、释放 E/Q 技能与响应中央化解/闪避提示；关闭后仅等待你手动打完并自动领奖。",
+            "description": "开启后自动中键锁定、连击输出、释放 E/Q 技能，并高频视觉检测敌方黄光化解与红光闪避；关闭后仅等待你手动打完并自动领奖。",
             "default_case": "Yes",
             "cases": [
                 {
                     "name": "Yes",
+                    "option": [
+                        "StaminaFlashDefense"
+                    ],
                     "pipeline_override": {
                         "SP_Stamina_CfgAutoCombat": {
                             "attach": {
@@ -618,6 +621,36 @@
                         "SP_Stamina_CfgAutoCombat": {
                             "attach": {
                                 "auto_combat": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "StaminaFlashDefense": {
+            "type": "switch",
+            "label": "视觉黄光格挡 / 红光闪避",
+            "description": "默认开启：高频检测敌人攻击时的黄色十字闪光（右键化解）与红色闪光（Shift 闪避），可即时抢占普攻响应。",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgFlashDefense": {
+                            "attach": {
+                                "auto_parry": true,
+                                "auto_dodge": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgFlashDefense": {
+                            "attach": {
+                                "auto_parry": false,
+                                "auto_dodge": false
                             }
                         }
                     }
