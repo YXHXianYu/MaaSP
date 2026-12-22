@@ -1,0 +1,44 @@
+{
+    "SP_ClearIdleSchedule": {
+        "desc": "空闲行程防溢出清理入口：通过「城中动向 → 万能事务 → 咖啡工坊」自动制作咖啡并按保留上限消耗溢出的空闲行程，确保结束后余额不超过设定值",
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Starting": "开始执行「空闲行程（咖啡工坊）」"
+        },
+        "next": [
+            "SP_Coffee_RunIdleClear"
+        ]
+    },
+    "SP_Coffee_CfgMode": {
+        "desc": "咖啡工坊营业模式配置节点（由 interface.json CoffeeMode 选项覆写）",
+        "attach": {
+            "mode": "auto_peak"
+        }
+    },
+    "SP_Coffee_CfgTargetRemain": {
+        "desc": "空闲行程保留上限配置节点（确保结束后空闲行程 <= target_remain）",
+        "attach": {
+            "target_remain": 240
+        }
+    },
+    "SP_Coffee_RunIdleClear": {
+        "desc": "调用 Python AgentServer 执行空闲行程余额检查、咖啡工坊导航、自动制作与按上限领奖",
+        "recognition": "DirectHit",
+        "action": "Custom",
+        "custom_action": "SP_CoffeeIdleClear",
+        "custom_action_param": {
+            "max_runs": 12
+        },
+        "next": [
+            "SP_Coffee_Done"
+        ]
+    },
+    "SP_Coffee_Done": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "focus": {
+            "Node.PipelineNode.Succeeded": "空闲行程（咖啡工坊）执行完毕"
+        }
+    }
+}

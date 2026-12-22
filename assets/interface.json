@@ -92,6 +92,16 @@
             ]
         },
         {
+            "name": "ClearIdleSchedule",
+            "label": "☕ 空闲行程",
+            "description": "通过咖啡工坊自动清除溢出的空闲行程，确保结束后空闲行程余额不超过设定上限（默认 ≤ 240 防溢出）。余额未超上限时秒跳，绝不购买或使用恢复道具。",
+            "entry": "SP_ClearIdleSchedule",
+            "option": [
+                "CoffeeTargetRemain",
+                "CoffeeMode"
+            ]
+        },
+        {
             "name": "ClaimMail",
             "label": "📬 领取邮件",
             "description": "进入邮箱并点击「领取全部」，自动关闭奖励弹窗。",
@@ -213,6 +223,121 @@
                 },
                 {
                     "name": "No"
+                }
+            ]
+        },
+        "CoffeeTargetRemain": {
+            "type": "select",
+            "label": "保留上限",
+            "description": "任务完成后确保空闲行程余额 ≤ 设定值（上限 300，每 24 小时自然回复 60 点；默认留 240 点防溢出，未超上限自动跳过）。",
+            "default_case": "Keep240",
+            "cases": [
+                {
+                    "name": "Keep240",
+                    "label": "≤ 240 防溢出",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgTargetRemain": {
+                            "attach": {
+                                "target_remain": 240
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Keep200",
+                    "label": "≤ 200 点",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgTargetRemain": {
+                            "attach": {
+                                "target_remain": 200
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Keep180",
+                    "label": "≤ 180 点",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgTargetRemain": {
+                            "attach": {
+                                "target_remain": 180
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Keep120",
+                    "label": "≤ 120 点",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgTargetRemain": {
+                            "attach": {
+                                "target_remain": 120
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Keep60",
+                    "label": "≤ 60 点",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgTargetRemain": {
+                            "attach": {
+                                "target_remain": 60
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Keep0",
+                    "label": "全部清完",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgTargetRemain": {
+                            "attach": {
+                                "target_remain": 0
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "CoffeeMode": {
+            "type": "select",
+            "label": "营业模式",
+            "description": "优先峰值营业（2点/份，可精确控余量）；若账号尚未通关日常 7 关解锁峰值，自动回退刷最高已解锁日常关。",
+            "default_case": "AutoPeak",
+            "cases": [
+                {
+                    "name": "AutoPeak",
+                    "label": "自动峰值优先",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgMode": {
+                            "attach": {
+                                "mode": "auto_peak"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Daily",
+                    "label": "日常最高关",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgMode": {
+                            "attach": {
+                                "mode": "daily"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "PeakOnly",
+                    "label": "仅峰值营业",
+                    "pipeline_override": {
+                        "SP_Coffee_CfgMode": {
+                            "attach": {
+                                "mode": "peak"
+                            }
+                        }
+                    }
                 }
             ]
         },
@@ -1206,6 +1331,14 @@
                     }
                 },
                 {
+                    "name": "ClearIdleSchedule",
+                    "enabled": true,
+                    "option": {
+                        "CoffeeTargetRemain": "Keep240",
+                        "CoffeeMode": "AutoPeak"
+                    }
+                },
+                {
                     "name": "ClaimMail",
                     "enabled": true,
                     "option": {
@@ -1324,6 +1457,14 @@
                         "StaminaBudget": "Max240",
                         "StaminaPreferDouble": "Yes",
                         "StaminaAutoCombat": "Yes"
+                    }
+                },
+                {
+                    "name": "ClearIdleSchedule",
+                    "enabled": true,
+                    "option": {
+                        "CoffeeTargetRemain": "Keep240",
+                        "CoffeeMode": "AutoPeak"
                     }
                 },
                 {
