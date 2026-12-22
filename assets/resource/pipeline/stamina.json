@@ -1,6 +1,6 @@
 {
     "SP_ClaimStamina": {
-        "desc": "历练清体力入口：进入 F2 -> 历练（日常筹备 / 手法积累 / 潜质探索），只消耗自然精力，不足 30 点安全跳过",
+        "desc": "历练清体力入口：进入 F2 -> 历练（日常筹备 / 手法积累 / 潜质探索），默认平均刷取，支持单本专刷与自定义多选平均刷取；只消耗自然精力，不足 30 点安全跳过",
         "recognition": "DirectHit",
         "action": "DoNothing",
         "focus": {
@@ -17,11 +17,16 @@
         }
     },
     "SP_Stamina_CfgTarget": {
-        "desc": "目标副本配置节点（由 interface.json StaminaTarget 选项覆写）",
+        "desc": "目标副本与分配模式配置节点（由 interface.json 目标副本选项覆写）",
         "attach": {
-            "target": "auto",
+            "target": "even_all",
+            "mode": "even",
             "fallback_unlocked": true
         }
+    },
+    "SP_Stamina_CfgCustomTargets": {
+        "desc": "自定义多选平均刷取的目标副本勾选表（由 checkbox 选项深合并写入 {<dungeon_key>: true}）",
+        "attach": {}
     },
     "SP_Stamina_CfgBudget": {
         "desc": "精力预算上限配置节点（由 interface.json StaminaBudget 选项覆写）",
@@ -54,7 +59,7 @@
         "action": "Custom",
         "custom_action": "SP_StaminaDailyPrep",
         "custom_action_param": {
-            "max_runs": 10
+            "max_runs": 12
         },
         "next": [
             "SP_Stamina_Done"

@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
-from stamina.action import build_ordered_dungeon_keys, merge_action_params
+from stamina.action import (
+    SPStaminaDailyPrep,
+    allocate_stamina_evenly,
+    build_ordered_dungeon_keys,
+    merge_action_params,
+    resolve_dungeon_plan,
+    rotate_targets_by_day,
+)
 from stamina.catalog import (
     AUTO_PRIORITY_ORDER,
     TRAINING_CATEGORIES,
@@ -234,3 +241,181 @@ def test_detect_attack_flash_distinguishes_gold_red_and_rejects_fire_and_lamps()
     assert state.should_trigger("dodge", 10.5) is True
     assert state.should_trigger("dodge", 10.8) is False
     assert state.should_trigger("dodge", 11.1) is True
+
+
+def test_rotate_targets_by_day_and_allocate_stamina_evenly() -> None:
+    base = ["money", "combat_exp", "weapon_exp"]
+    assert rotate_targets_by_day(base, day_ordinal=0) == ["money", "combat_exp", "weapon_exp"]
+    assert rotate_targets_by_day(base, day_ordinal=1) == ["combat_exp", "weapon_exp", "money"]
+    assert rotate_targets_by_day(base, day_ordinal=2) == ["weapon_exp", "money", "combat_exp"]
+    assert rotate_targets_by_day(["money"], day_ordinal=5) == ["money"]
+
+    # 240 / 3 -> 90, 90, 60; across 3 consecutive days every dungeon gets 90+90+60 = 240 total!
+    assert allocate_stamina_evenly(240, base) == [("money", 90), ("combat_exp", 90), ("weapon_exp", 60)]
+    totals = {k: 0 for k in base}
+    for d in range(3):
+        for k, q in allocate_stamina_evenly(240, rotate_targets_by_day(base, day_ordinal=d)):
+            totals[k] += q
+    assert totals == {"money": 240, "combat_exp": 240, "weapon_exp": 240}
+
+    assert allocate_stamina_evenly(240, ["combat_exp", "weapon_exp"]) == [("combat_exp", 120), ("weapon_exp", 120)]
+    assert allocate_stamina_evenly(120, base) == [("money", 60), ("combat_exp", 30), ("weapon_exp", 30)]
+    assert allocate_stamina_evenly(60, base) == [("money", 30), ("combat_exp", 30)]
+    assert allocate_stamina_evenly(29, base) == []
+    skill_keys = [k for k, d in TRAINING_DUNGEONS.items() if d.category == "skill_mat"]
+    assert allocate_stamina_evenly(180, skill_keys) == [(k, 30) for k in skill_keys]
+
+
+def test_resolve_dungeon_plan_and_custom_checkbox_merge() -> None:
+    cat, keys, mode = resolve_dungeon_plan("daily_prep", "even_all", mode="even", day_ordinal=0)
+    assert cat == "daily_prep" and mode == "even" and keys == ["money", "combat_exp", "weapon_exp"]
+
+    # Custom subset preserves canonical order then rotates by day
+    cat_c, keys_c, mode_c = resolve_dungeon_plan(
+        "skill_mat",
+        "even_custom",
+        mode="even",
+        custom_targets=["skill_witness", "skill_hero", "money"],  # ignores cross-category 'money'
+        day_ordinal=0,
+    )
+    assert cat_c == "skill_mat" and mode_c == "even" and keys_c == ["skill_hero", "skill_witness"]
+
+    # Empty custom checkbox gracefully falls back to all category dungeons
+    cat_empty, keys_empty, mode_empty = resolve_dungeon_plan(
+        "daily_prep", "even_custom", mode="even", custom_targets=[], day_ordinal=0
+    )
+    assert cat_empty == "daily_prep" and mode_empty == "even" and keys_empty == AUTO_PRIORITY_ORDER
+
+    # Explicit single dungeon always forces single mode
+    cat_s, keys_s, mode_s = resolve_dungeon_plan("daily_prep", "money", mode="even", fallback_unlocked=False)
+    assert cat_s == "daily_prep" and mode_s == "single" and keys_s == ["money"]
+
+    # merge_action_params extracts truthy dungeon flags from SP_Stamina_CfgCustomTargets
+    class _CheckboxContext:
+        def get_node_data(self, name: str):
+            if name == "SP_Stamina_CfgTarget":
+                return {"attach": {"target": "even_custom", "mode": "even"}}
+            if name == "SP_Stamina_CfgCustomTargets":
+                return {"attach": {"combat_exp": True, "weapon_exp": True, "money": False, "bogus": True}}
+            return None
+
+    merged = merge_action_params(_CheckboxContext(), None)
+    assert merged["mode"] == "even"
+    assert merged["custom_targets"] == ["combat_exp", "weapon_exp"]
+
+
+def test_even_split_end_to_end_reallocation_first_and_last_locked(monkeypatch) -> None:
+    import stamina.action as action_mod
+
+    def _run_scenario(locked_keys: set[str], target_cfg: dict, custom_cfg: dict | None, start_stamina: int):
+        state = {"stamina": start_stamina, "current_dungeon": None}
+        spend_log: list[tuple[str, int, int]] = []  # (dungeon_key, remaining_budget_passed, spent)
+        settlement_calls: list[bool] = []
+
+        class _FakeSession:
+            stopping = False
+
+            def __init__(self, _ctx):
+                pass
+
+            def ensure_main_world(self):
+                return True
+
+            def ocr(self):
+                return []
+
+            def release_all_inputs(self):
+                pass
+
+        class _FakeContext:
+            def get_node_data(self, name: str):
+                if name == "SP_Stamina_CfgCategory":
+                    return {"attach": {"category": "daily_prep"}}
+                if name == "SP_Stamina_CfgTarget":
+                    return {"attach": target_cfg}
+                if name == "SP_Stamina_CfgCustomTargets" and custom_cfg is not None:
+                    return {"attach": custom_cfg}
+                if name == "SP_Stamina_CfgBudget":
+                    return {"attach": {"max_stamina": 240}}
+                if name == "SP_Stamina_CfgDouble":
+                    return {"attach": {"prefer_double": True}}
+                return None
+
+        class _FakeArgv:
+            custom_action_param = ""
+
+        monkeypatch.setattr(action_mod, "find_game_windows", lambda require_visible=True: [])
+        monkeypatch.setattr(action_mod, "GameSession", _FakeSession)
+        monkeypatch.setattr(
+            action_mod, "rotate_targets_by_day", lambda targets, day_ordinal=None: list(targets)
+        )
+        monkeypatch.setattr(action_mod, "open_training_category", lambda _s, _c: (state["stamina"], 240))
+
+        def _fake_teleport(_s, dungeon):
+            if dungeon.key in locked_keys:
+                return "locked"
+            state["current_dungeon"] = dungeon.key
+            return "teleported"
+
+        monkeypatch.setattr(action_mod, "try_teleport_to_dungeon", _fake_teleport)
+        monkeypatch.setattr(action_mod, "approach_and_open_hourglass", lambda _s, _n: "opened")
+        monkeypatch.setattr(
+            action_mod, "select_highest_unlocked_difficulty_and_enter", lambda _s, _n: (True, state["stamina"])
+        )
+        monkeypatch.setattr(action_mod, "run_combat_until_finished", lambda *_a, **_kw: True)
+        monkeypatch.setattr(action_mod, "track_and_open_reward_beacon", lambda *_a, **_kw: True)
+
+        def _fake_claim(_s, remaining_budget: int, prefer_double: bool):
+            cost = 60 if (prefer_double and remaining_budget >= 60 and state["stamina"] >= 60) else 30
+            state["stamina"] -= cost
+            spend_log.append((state["current_dungeon"], remaining_budget, cost))
+            return True, cost, state["stamina"]
+
+        def _fake_settlement(_s, want_again: bool):
+            settlement_calls.append(want_again)
+            return "again" if want_again else "exited"
+
+        monkeypatch.setattr(action_mod, "claim_reward_modal", _fake_claim)
+        monkeypatch.setattr(action_mod, "handle_settlement_continue_or_exit", _fake_settlement)
+
+        res = SPStaminaDailyPrep().run(_FakeContext(), _FakeArgv())
+        assert res.success is True
+        totals: dict[str, int] = {}
+        for k, _, c in spend_log:
+            totals[k] = totals.get(k, 0) + c
+        return totals, spend_log, settlement_calls, state["stamina"]
+
+    # Case A: 1st dungeon ('money') is locked -> remaining 2 split 240 evenly as 120 + 120
+    totals_a, log_a, settle_a, left_a = _run_scenario(
+        locked_keys={"money"},
+        target_cfg={"target": "even_all", "mode": "even", "fallback_unlocked": True},
+        custom_cfg=None,
+        start_stamina=240,
+    )
+    assert totals_a == {"combat_exp": 120, "weapon_exp": 120}
+    assert left_a == 0
+    assert settle_a == [True, False, True, False]  # 2x60 then exit, 2x60 then exit
+
+    # Case B: LAST dungeon ('weapon_exp') is locked -> Pass 1 spends 90+90, Pass 2 redistributes 60 as 30+30 -> 120+120!
+    totals_b, log_b, _, left_b = _run_scenario(
+        locked_keys={"weapon_exp"},
+        target_cfg={"target": "even_all", "mode": "even", "fallback_unlocked": True},
+        custom_cfg=None,
+        start_stamina=240,
+    )
+    assert totals_b == {"money": 120, "combat_exp": 120}
+    assert left_b == 0
+    # Verify per-dungeon quota cap prevented x2 overspend on 30-stamina remainder steps
+    assert [c for _, _, c in log_b] == [60, 30, 60, 30, 30, 30]
+
+    # Case C: Custom checkbox multi-select (combat_exp + weapon_exp) with 90 stamina -> 60 + 30
+    totals_c, log_c, settle_c, left_c = _run_scenario(
+        locked_keys=set(),
+        target_cfg={"target": "even_custom", "mode": "even", "fallback_unlocked": True},
+        custom_cfg={"combat_exp": True, "weapon_exp": True},
+        start_stamina=90,
+    )
+    assert totals_c == {"combat_exp": 60, "weapon_exp": 30}
+    assert left_c == 0
+    assert log_c == [("combat_exp", 60, 60), ("weapon_exp", 30, 30)]
+    assert settle_c == [False, False]
