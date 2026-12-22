@@ -400,8 +400,8 @@ def taskkill_pid(pid: int) -> bool:
     try:
         res = subprocess.run(
             ["taskkill", "/PID", str(pid), "/T", "/F"],
-            capture_output=True,
-            text=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
             timeout=10,
             creationflags=_CREATE_NO_WINDOW,
         )
@@ -416,8 +416,8 @@ def taskkill_image(image_name: str) -> bool:
     try:
         res = subprocess.run(
             ["taskkill", "/IM", image_name, "/T", "/F"],
-            capture_output=True,
-            text=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
             timeout=10,
             creationflags=_CREATE_NO_WINDOW,
         )
