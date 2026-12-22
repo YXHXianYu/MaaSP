@@ -2,6 +2,8 @@
 
 基于 **[MaaFramework](https://github.com/MaaXYZ/MaaFramework)** 开发的《白银之城》（*Silver Palace*）PC 端日常自动化助手，开箱适配 **[MXU](https://github.com/MistEO/MXU)** 桌面界面。
 
+> 🟢 维护者本人 [@YXHXianYu](https://github.com/YXHXianYu) 目前每天 **06:30** 使用 MaaSP 定时自启动，完成全套日常后自动关闭，稳定运行中...
+
 > [!TIP]
 > **🤖 AI Review & PR Agent 自动协作模式**：本 GitHub 仓库已部署独立的自动化 **Review & PR Agent**。如果你在使用中遇到识别问题、小 Bug 或想补充新功能，欢迎直接向 `main` 分支提交 PR —— Agent 会自动进行 Code Review 并评估是否可以直接合并。此外，你可以选择是否同意 Review Agent 自动修复发现的问题。在 Agent 确认安全无误后，会尽快自动合并（高风险或重大架构变更需要由人工确认）。
 
