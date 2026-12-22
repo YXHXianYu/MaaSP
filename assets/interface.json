@@ -274,7 +274,7 @@
             "cases": [
                 {
                     "name": "AutoUnlocked",
-                    "label": "平均刷取（全部已解锁）",
+                    "label": "全部平均刷取",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -326,7 +326,7 @@
                 },
                 {
                     "name": "CustomEven",
-                    "label": "自定义多选（平均刷取）",
+                    "label": "自定义平均刷取",
                     "option": [
                         "StaminaDailyCustomTargets"
                     ],
@@ -354,7 +354,7 @@
             "cases": [
                 {
                     "name": "Money",
-                    "label": "资金筹集（盎司）",
+                    "label": "资金筹集",
                     "pipeline_override": {
                         "SP_Stamina_CfgCustomTargets": {
                             "attach": {
@@ -365,7 +365,7 @@
                 },
                 {
                     "name": "CombatExp",
-                    "label": "实战锻炼（角色经验）",
+                    "label": "实战锻炼",
                     "pipeline_override": {
                         "SP_Stamina_CfgCustomTargets": {
                             "attach": {
@@ -376,7 +376,7 @@
                 },
                 {
                     "name": "WeaponExp",
-                    "label": "动机分析（武器经验）",
+                    "label": "动机分析",
                     "pipeline_override": {
                         "SP_Stamina_CfgCustomTargets": {
                             "attach": {
@@ -395,7 +395,7 @@
             "cases": [
                 {
                     "name": "EvenAll",
-                    "label": "平均刷取（全部已解锁）",
+                    "label": "全部平均刷取",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -486,7 +486,7 @@
                 },
                 {
                     "name": "CustomEven",
-                    "label": "自定义多选（平均刷取）",
+                    "label": "自定义平均刷取",
                     "option": [
                         "StaminaSkillCustomTargets"
                     ],
@@ -587,7 +587,7 @@
             "cases": [
                 {
                     "name": "EvenAll",
-                    "label": "平均刷取（全部已解锁）",
+                    "label": "全部平均刷取",
                     "pipeline_override": {
                         "SP_Stamina_CfgTarget": {
                             "attach": {
@@ -691,7 +691,7 @@
                 },
                 {
                     "name": "CustomEven",
-                    "label": "自定义多选（平均刷取）",
+                    "label": "自定义平均刷取",
                     "option": [
                         "StaminaAscensionCustomTargets"
                     ],
