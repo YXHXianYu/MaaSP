@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 
 import cv2
-from log_utils import get_logger
+from log_utils import get_backend_file_logger, get_logger
 from win32_utils import (
     MOUSEEVENTF_LEFTDOWN,
     MOUSEEVENTF_LEFTUP,
@@ -148,6 +148,13 @@ def run_combat_until_finished(
     hp_monitor = CombatHpMonitor(start_t=t0, sample_interval_sec=0.5)
     parry_count = 0
     dodge_count = 0
+    combat_debug_logger = get_backend_file_logger("Combat", "maasp-combat.log")
+    combat_debug_logger.info(
+        "=== Combat start (auto=%s, parry=%s, dodge=%s) ===",
+        auto_combat,
+        auto_parry,
+        auto_dodge,
+    )
 
     try:
         while time.monotonic() - t0 < max_sec:
@@ -185,6 +192,15 @@ def run_combat_until_finished(
                     hp_monitor.record_defense("parry", parry_count, now, img)
                     cx, cy = (det.cx, det.cy) if det else (0, 0)
                     hs, vs = (det.h_span, det.v_span) if det else (0, 0)
+                    combat_debug_logger.info(
+                        "[Act] %.1fs parry#%d flash=(%d,%d %dx%d)",
+                        now - t0,
+                        parry_count,
+                        cx,
+                        cy,
+                        hs,
+                        vs,
+                    )
                     logger.info(
                         "⚡ 检测到敌方黄光 (%d,%d, %dx%d) → 右键化解 (#%d)",
                         cx,
@@ -200,6 +216,15 @@ def run_combat_until_finished(
                     hp_monitor.record_defense("dodge", dodge_count, now, img)
                     cx, cy = (det.cx, det.cy) if det else (0, 0)
                     hs, vs = (det.h_span, det.v_span) if det else (0, 0)
+                    combat_debug_logger.info(
+                        "[Act] %.1fs dodge#%d flash=(%d,%d %dx%d)",
+                        now - t0,
+                        dodge_count,
+                        cx,
+                        cy,
+                        hs,
+                        vs,
+                    )
                     logger.info(
                         "⚡ 触发敌方红光闪避 (%d,%d, %dx%d) → Left-Shift 闪避 (#%d)",
                         cx,
@@ -226,18 +251,20 @@ def run_combat_until_finished(
                             pause_attack_until = _execute_parry(now)
                             parry_count += 1
                             hp_monitor.record_defense("parry", parry_count, now, img)
+                            combat_debug_logger.info("[Act] %.1fs parry#%d prompt", now - t0, parry_count)
                             logger.info("⚡ 检测到中央提示「化解」 → 右键化解 (#%d)", parry_count)
                             continue
                         if auto_dodge and "闪避" in p_text and flash_state.should_trigger("dodge", now):
                             pause_attack_until = _execute_dodge(now)
                             dodge_count += 1
                             hp_monitor.record_defense("dodge", dodge_count, now, img)
+                            combat_debug_logger.info("[Act] %.1fs dodge#%d prompt", now - t0, dodge_count)
                             logger.info("⚡ 检测到中央提示「闪避」 → Left-Shift 闪避 (#%d)", dodge_count)
                             continue
 
-            # 1b. Backend-only 0.5s HP bar telemetry & post-defense no-damage verification (<0.1ms)
+            # 1b. Backend-file-only 0.5s HP telemetry & defense check (<0.1ms; never spams MXU UI)
             for hp_line in hp_monitor.update(img, now):
-                logger.info("%s", hp_line)
+                combat_debug_logger.info("%s", hp_line)
 
             # 2. Staggered micro-ROI OCR status checks (~15ms each instead of ~250ms full-screen!)
             # Skip OCR completely while a red dodge timer is pending so reaction latency stays <35ms.
@@ -274,12 +301,20 @@ def run_combat_until_finished(
                         return False
                     texts = [t for t, _, _ in items]
                     if any(("历练完成" in t or "历练成功" in t or "挑战成功" in t) for t, _, _ in items):
+                        hp_summary = hp_monitor.summary()
+                        combat_debug_logger.info(
+                            "=== Combat end (banner, %.1fs, parry=%d, dodge=%d, %s) ===",
+                            now - t0,
+                            parry_count,
+                            dodge_count,
+                            hp_summary,
+                        )
                         logger.info(
                             "Victory banner detected in %.1fs! (parry=%d, dodge=%d, %s)",
                             now - t0,
                             parry_count,
                             dodge_count,
-                            hp_monitor.summary(),
+                            hp_summary,
                         )
                         session.sleep(1.0)
                         return True
@@ -289,12 +324,20 @@ def run_combat_until_finished(
                     items = session.ocr(img, roi=[rx0, max(0, h_img - 100), 0, 0])
                     has_world = session.is_main_world(items)
                     if saw_combat and has_world:
+                        hp_summary = hp_monitor.summary()
+                        combat_debug_logger.info(
+                            "=== Combat end (arena, %.1fs, parry=%d, dodge=%d, %s) ===",
+                            now - t0,
+                            parry_count,
+                            dodge_count,
+                            hp_summary,
+                        )
                         logger.info(
                             "Combat completed & returned to arena world in %.1fs! (parry=%d, dodge=%d, %s)",
                             now - t0,
                             parry_count,
                             dodge_count,
-                            hp_monitor.summary(),
+                            hp_summary,
                         )
                         session.sleep(0.8)
                         return True
@@ -331,7 +374,9 @@ def run_combat_until_finished(
             if elapsed < 0.028:
                 time.sleep(0.028 - elapsed)
 
-        logger.warning("Combat exceeded safety timeout (%.1fs, %s).", max_sec, hp_monitor.summary())
+        hp_summary = hp_monitor.summary()
+        combat_debug_logger.info("=== Combat timeout (%.1fs, %s) ===", max_sec, hp_summary)
+        logger.warning("Combat exceeded safety timeout (%.1fs, %s).", max_sec, hp_summary)
         return False
     finally:
         session.release_all_inputs()

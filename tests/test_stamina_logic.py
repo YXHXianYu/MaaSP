@@ -557,3 +557,21 @@ def test_combat_hp_monitor_half_second_sampling_and_defense_checks() -> None:
     assert mon.update(f_hidden, 14.5) == []
 
     assert mon.summary() == "hp=100%->72% min=72% parry_ok=1/2 dodge_ok=0/1"
+
+
+def test_backend_file_logger_writes_file_only_without_stdout(tmp_path, capsys) -> None:
+    from log_utils import get_backend_file_logger
+
+    # Use a unique component name so handler setup targets tmp_path cleanly
+    backend_log = get_backend_file_logger("CombatUnitTest", "combat-test.log", log_dir=tmp_path)
+    backend_log.info("%s", "[HP] 1.0s 96% (-4%)")
+    for handler in list(backend_log.handlers):
+        handler.flush()
+        handler.close()
+        backend_log.removeHandler(handler)
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == ""
+    text = (tmp_path / "combat-test.log").read_text(encoding="utf-8")
+    assert "[HP] 1.0s 96% (-4%)" in text
