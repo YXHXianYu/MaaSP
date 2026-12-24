@@ -19,6 +19,7 @@ from stamina.catalog import (
 )
 from stamina.combat import compute_beacon_yaw_step
 from stamina.flash_detector import FlashReactionState, detect_attack_flash
+from stamina.hp_monitor import CombatHpMonitor, detect_hp_bar
 from stamina.session import (
     find_card_go_button,
     has_forbidden_refill,
@@ -215,11 +216,16 @@ def test_detect_attack_flash_distinguishes_gold_red_and_rejects_fire_and_lamps()
     assert abs(det_g.cx - 680) <= 20 and abs(det_g.cy - 310) <= 20
     assert detect_attack_flash(gold_img, detect_parry=False) is None
 
-    # True red unblockable dodge flash
-    red_img = _make_synthetic_starburst(color_bgr=(45, 50, 235), core_bgr=(170, 175, 252))
-    det_r = detect_attack_flash(red_img)
-    assert det_r is not None and det_r.kind == "dodge"
-    assert detect_attack_flash(red_img, detect_dodge=False) is None
+    # True red unblockable dodge flash (both deep crimson AND real Silver Palace pink-magenta halo!)
+    red_crimson = _make_synthetic_starburst(color_bgr=(45, 40, 235), core_bgr=(175, 170, 252))
+    det_r1 = detect_attack_flash(red_crimson)
+    assert det_r1 is not None and det_r1.kind == "dodge"
+    assert detect_attack_flash(red_crimson, detect_dodge=False) is None
+
+    red_magenta = _make_synthetic_starburst(color_bgr=(145, 55, 245), core_bgr=(215, 190, 255))
+    det_r2 = detect_attack_flash(red_magenta)
+    assert det_r2 is not None and det_r2.kind == "dodge"
+    assert abs(det_r2.cx - 680) <= 20 and abs(det_r2.cy - 310) <= 20
 
     # False positive check 1: large orange fire explosion blob (no thin cross rays)
     fire_img = np.full((720, 1280, 3), (30, 30, 38), dtype=np.uint8)
@@ -233,14 +239,38 @@ def test_detect_attack_flash_distinguishes_gold_red_and_rejects_fire_and_lamps()
     cv2.circle(lamp_img, (1160, 220), 9, (220, 248, 255), -1)
     assert detect_attack_flash(lamp_img) is None
 
+    # False positive check 3: uniform full-screen bright golden wash
+    wash_img = np.full((720, 1280, 3), (120, 225, 250), dtype=np.uint8)
+    assert detect_attack_flash(wash_img) is None
+
     # Cooldown throttling
-    state = FlashReactionState(parry_cooldown_sec=0.45, dodge_cooldown_sec=0.55)
+    state = FlashReactionState(parry_cooldown_sec=0.65, dodge_cooldown_sec=0.75, dodge_delay_sec=0.18)
     assert state.should_trigger("parry", 10.0) is True
-    assert state.should_trigger("parry", 10.2) is False
-    assert state.should_trigger("parry", 10.5) is True
-    assert state.should_trigger("dodge", 10.5) is True
-    assert state.should_trigger("dodge", 10.8) is False
-    assert state.should_trigger("dodge", 11.1) is True
+    assert state.should_trigger("parry", 10.3) is False
+    assert state.should_trigger("parry", 10.7) is True
+    assert state.should_trigger("dodge", 10.7) is True
+    assert state.should_trigger("dodge", 11.1) is False
+    assert state.should_trigger("dodge", 11.5) is True
+
+    # Edge-triggered latching + non-blocking 180ms delayed red dodge
+    sm = FlashReactionState(parry_cooldown_sec=0.65, dodge_cooldown_sec=0.75, dodge_delay_sec=0.18, release_gap_sec=0.16)
+    act1, _ = sm.observe(det_g, 20.00)
+    assert act1 == "parry"
+    # Continuous burst frames stay latched even after cooldown if flash never disappeared
+    assert sm.observe(det_g, 20.10)[0] is None
+    assert sm.observe(det_g, 20.80)[0] is None
+    # Disappears for >= 0.16s -> latch releases, next flash fires cleanly
+    assert sm.observe(None, 20.85)[0] is None
+    assert sm.observe(None, 21.02)[0] is None
+    assert sm.observe(det_g, 21.60)[0] == "parry"
+
+    # Red flash arms non-blocking pending dodge and fires at t + 0.18s
+    assert sm.observe(det_r2, 30.00)[0] is None
+    assert sm.has_pending_dodge is True
+    assert sm.observe(det_r2, 30.10)[0] is None
+    act_d, det_d = sm.observe(None, 30.19)
+    assert act_d == "dodge" and det_d == det_r2
+    assert sm.has_pending_dodge is False
 
 
 def test_rotate_targets_by_day_and_allocate_stamina_evenly() -> None:
@@ -419,3 +449,111 @@ def test_even_split_end_to_end_reallocation_first_and_last_locked(monkeypatch) -
     assert left_c == 0
     assert log_c == [("combat_exp", 60, 60), ("weapon_exp", 30, 30)]
     assert settle_c == [False, False]
+
+
+def _make_synthetic_hp_frame(
+    hp_ratio: float,
+    *,
+    width: int = 1280,
+    height: int = 720,
+    red_trail_ratio: float = 0.0,
+    dy: int = 0,
+    draw_text: bool = True,
+) -> np.ndarray:
+    """Render a synthetic Silver Palace bottom-center HP bar at arbitrary resolution/shift."""
+    img = np.full((height, width, 3), (58, 56, 54), dtype=np.uint8)
+    scale = min(width / 1280.0, height / 720.0)
+    bar_w = int(round(232.0 * scale))
+    x0 = int(round(width * 0.5 - bar_w * 0.5))
+    x1 = x0 + bar_w
+    y_top = height - int(round(54.0 * scale)) + dy
+    y_bot = height - int(round(45.0 * scale)) + dy
+    y0 = height - int(round(52.0 * scale)) + dy
+    y1 = height - int(round(46.0 * scale)) + dy
+
+    img[y_top, x0:x1] = (170, 170, 170)
+    img[y_bot, x0:x1] = (175, 175, 175)
+    img[y0:y1, x0:x1] = (30, 28, 28)
+
+    fill_end = x0 + int(round(max(0.0, min(1.0, hp_ratio)) * bar_w))
+    img[y0:y1, x0:fill_end] = (226, 226, 226)
+    if red_trail_ratio > 0.0:
+        red_end = min(x1, fill_end + int(round(red_trail_ratio * bar_w)))
+        img[y0:y1, fill_end:red_end] = (65, 85, 225)
+
+    if draw_text:
+        txt = f"{int(round(hp_ratio * 4706))}/4706"
+        tx = x0 + int(round(bar_w * 0.35))
+        ty = y1
+        cv2.putText(img, txt, (tx, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.42 * scale, (20, 20, 20), 2, cv2.LINE_AA)
+        cv2.putText(img, txt, (tx, ty), cv2.FONT_HERSHEY_SIMPLEX, 0.42 * scale, (245, 245, 245), 1, cv2.LINE_AA)
+    return img
+
+
+def test_detect_hp_bar_accuracy_shake_red_trail_and_non_combat_rejection() -> None:
+    # Full 0%..100% sweep with centered white+outlined text overlay (within ±2.5% even under digit strokes)
+    for target in (0.0, 0.05, 0.15, 0.30, 0.45, 0.50, 0.55, 0.75, 0.90, 1.0):
+        reading = detect_hp_bar(_make_synthetic_hp_frame(target))
+        assert reading is not None, f"missed HP bar at {target:.2f}"
+        assert abs(reading.ratio - target) <= 0.025, f"target={target:.2f}, got={reading.ratio:.3f}"
+
+    # Red damage trail is excluded from HP fill and reported in red_ratio
+    red_frame = _make_synthetic_hp_frame(0.76, red_trail_ratio=0.06)
+    red_reading = detect_hp_bar(red_frame)
+    assert red_reading is not None
+    assert abs(red_reading.ratio - 0.76) <= 0.015
+    assert red_reading.red_ratio >= 0.04
+
+    # Hit-shake vertical shift (±2px) still locks onto the shaken HP bar
+    for shift in (-2, 2):
+        shaken = detect_hp_bar(_make_synthetic_hp_frame(0.82, dy=shift))
+        assert shaken is not None
+        assert abs(shaken.ratio - 0.82) <= 0.015
+        assert shaken.dy == shift
+
+    # 16:10 resolution (1280x800) bottom-anchored scaling
+    r_16_10 = detect_hp_bar(_make_synthetic_hp_frame(0.64, width=1280, height=800))
+    assert r_16_10 is not None and abs(r_16_10.ratio - 0.64) <= 0.025
+
+    # Non-combat frames cleanly rejected
+    assert detect_hp_bar(np.zeros((720, 1280, 3), dtype=np.uint8)) is None
+    assert detect_hp_bar(np.full((720, 1280, 3), 240, dtype=np.uint8)) is None
+    assert detect_hp_bar(np.full((720, 1280, 3), (30, 120, 220), dtype=np.uint8)) is None
+
+
+def test_combat_hp_monitor_half_second_sampling_and_defense_checks() -> None:
+    mon = CombatHpMonitor(start_t=10.0, sample_interval_sec=0.5, defense_check_delay_sec=0.55)
+    f100 = _make_synthetic_hp_frame(1.0)
+    f84 = _make_synthetic_hp_frame(0.84, red_trail_ratio=0.05)
+    f72 = _make_synthetic_hp_frame(0.72, red_trail_ratio=0.04)
+    f_hidden = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    # First tick logs immediately; sub-0.5s ticks are skipped
+    assert mon.update(f100, 10.0) == ["[HP] 0.0s 100%"]
+    assert mon.update(f100, 10.2) == []
+    assert mon.update(f100, 10.5) == ["[HP] 0.5s 100%"]
+
+    # Parry #1: successful no-damage parry
+    mon.record_defense("parry", 1, 10.6, f100)
+    assert mon.update(f100, 11.0) == ["[HP] 1.0s 100%"]
+    lines_p1 = mon.update(f100, 11.2)
+    assert lines_p1 == ["[Def] parry#1 100%->100% 无伤"]
+
+    # Parry #2: took damage (-16%)
+    mon.record_defense("parry", 2, 11.4, f100)
+    lines_p2 = mon.update(f84, 12.0)
+    assert "[HP] 2.0s 84% (-16%)" in lines_p2
+    assert "[Def] parry#2 100%->84% 受击(-16%)" in lines_p2
+
+    # Red dodge armed at 84%, player hit slightly BEFORE Shift fires (already 72% at dodge time)
+    mon.snapshot_armed_dodge(12.2, f84)
+    mon.record_defense("dodge", 1, 12.38, f72)
+    lines_d1 = mon.update(f72, 12.95)
+    assert any(line.startswith("[Def] dodge#1 84%->72% 受击(") for line in lines_d1)
+
+    # Temporarily hidden HP bar logs `--` at most twice consecutively
+    assert mon.update(f_hidden, 13.5) == ["[HP] 3.5s --"]
+    assert mon.update(f_hidden, 14.0) == ["[HP] 4.0s --"]
+    assert mon.update(f_hidden, 14.5) == []
+
+    assert mon.summary() == "hp=100%->72% min=72% parry_ok=1/2 dodge_ok=0/1"

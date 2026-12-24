@@ -33,6 +33,17 @@ MOUSEEVENTF_RIGHTUP = 0x0010
 MOUSEEVENTF_MIDDLEDOWN = 0x0020
 MOUSEEVENTF_MIDDLEUP = 0x0040
 
+INPUT_MOUSE = 0
+INPUT_KEYBOARD = 1
+KEYEVENTF_KEYUP = 0x0002
+KEYEVENTF_SCANCODE = 0x0008
+
+# Hardware scancodes (Set 1) for reliable UE5 foreground input
+VK_LSHIFT = 0xA0
+SCAN_LSHIFT = 0x2A
+SCAN_E = 0x12
+SCAN_Q = 0x10
+
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -56,8 +67,18 @@ class _MOUSEINPUT(ctypes.Structure):
     ]
 
 
+class _KEYBDINPUT(ctypes.Structure):
+    _fields_ = [
+        ("wVk", ctypes.c_ushort),
+        ("wScan", ctypes.c_ushort),
+        ("dwFlags", ctypes.c_ulong),
+        ("time", ctypes.c_ulong),
+        ("dwExtraInfo", ctypes.c_void_p),
+    ]
+
+
 class _INPUT_UNION(ctypes.Union):
-    _fields_ = [("mi", _MOUSEINPUT)]
+    _fields_ = [("mi", _MOUSEINPUT), ("ki", _KEYBDINPUT)]
 
 
 class _INPUT(ctypes.Structure):
@@ -372,6 +393,22 @@ def mouse_click_flag(down_flag: int, up_flag: int, hold_sec: float = 0.05) -> No
     send_mouse_input(0, 0, down_flag)
     time.sleep(hold_sec)
     send_mouse_input(0, 0, up_flag)
+
+
+def send_key_input(vk: int, scancode: int, key_up: bool = False) -> None:
+    """Send a hardware-scancode keyboard event via Win32 SendInput (reliable for UE5 games)."""
+    if not IS_WINDOWS:
+        return
+    flags = (KEYEVENTF_SCANCODE if scancode else 0) | (KEYEVENTF_KEYUP if key_up else 0)
+    inp = _INPUT(INPUT_KEYBOARD, _INPUT_UNION(ki=_KEYBDINPUT(int(vk), int(scancode), flags, 0, None)))
+    _user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(_INPUT))
+
+
+def send_key_tap(vk: int, scancode: int, hold_sec: float = 0.05) -> None:
+    """Press and release a key via SendInput with hardware scancode."""
+    send_key_input(vk, scancode, key_up=False)
+    time.sleep(hold_sec)
+    send_key_input(vk, scancode, key_up=True)
 
 
 def turn_camera_yaw(dx_total: int, steps: int = 10, step_delay: float = 0.012) -> None:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import time
 
 import cv2
@@ -14,9 +13,14 @@ from win32_utils import (
     MOUSEEVENTF_MIDDLEUP,
     MOUSEEVENTF_RIGHTDOWN,
     MOUSEEVENTF_RIGHTUP,
+    SCAN_E,
+    SCAN_LSHIFT,
+    SCAN_Q,
+    VK_LSHIFT,
     center_cursor_in_game_window,
     focus_game_window,
     mouse_click_flag,
+    send_key_tap,
     turn_camera_yaw,
 )
 
@@ -28,11 +32,11 @@ from stamina.catalog import (
     VK_F,
     VK_Q,
     VK_S,
-    VK_SHIFT,
     VK_SPACE,
     VK_W,
 )
 from stamina.flash_detector import FlashReactionState, detect_attack_flash
+from stamina.hp_monitor import CombatHpMonitor
 from stamina.session import GameSession
 
 logger = get_logger("Stamina")
@@ -105,6 +109,18 @@ def compute_beacon_yaw_step(
     return sign * mag, should_walk, steps
 
 
+def _execute_parry(now: float) -> float:
+    """Trigger Right-Click parry via SendInput and return new offense-pause deadline."""
+    mouse_click_flag(MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, 0.075)
+    return now + 0.35
+
+
+def _execute_dodge(now: float) -> float:
+    """Trigger Left-Shift dodge via SendInput hardware scancode and return offense-pause deadline."""
+    send_key_tap(VK_LSHIFT, SCAN_LSHIFT, 0.075)
+    return now + 0.28
+
+
 def run_combat_until_finished(
     session: GameSession,
     auto_combat: bool = True,
@@ -115,16 +131,21 @@ def run_combat_until_finished(
 ) -> bool:
     """Execute high-FPS preemptible combat (yellow-flash parry + red-flash dodge) until finished."""
     focus_game_window()
+    center_cursor_in_game_window()
     t0 = time.monotonic()
     saw_combat = False
     last_progress_log = ""
     last_log_t = 0.0
     last_ocr_t = -10.0
+    ocr_slot = 0
+    last_prompt_ocr_t = -10.0
     last_attack_t = 0.0
-    last_skill_t = 0.0
+    last_e_t = 0.0
+    last_q_t = 0.0
     last_lock_t = -10.0
     pause_attack_until = 0.0
     flash_state = FlashReactionState()
+    hp_monitor = CombatHpMonitor(start_t=t0, sample_interval_sec=0.5)
     parry_count = 0
     dodge_count = 0
 
@@ -137,129 +158,180 @@ def run_combat_until_finished(
             img = session.grab()
             now = time.monotonic()
 
-            # 1. High-FPS visual enemy flash detection (~25-30 FPS, ~3ms/frame, preempts offense!)
+            # 1. High-FPS visual enemy flash detection (~30 FPS, ~4ms/frame, preempts offense!)
             if auto_combat and (auto_parry or auto_dodge):
                 flash = detect_attack_flash(img, detect_parry=auto_parry, detect_dodge=auto_dodge)
-                if flash is not None and flash_state.should_trigger(flash.kind, now):
-                    if flash.kind == "parry":
-                        mouse_click_flag(MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, 0.05)
-                        parry_count += 1
-                        pause_attack_until = now + 0.22
+                had_pending = flash_state.has_pending_dodge
+                action, det = flash_state.observe(flash, now)
+
+                # The moment a red flash arms a delayed dodge, pause offensive spam immediately
+                # so the character is not stuck mid-attack when Shift fires ~180ms later.
+                if not had_pending and flash_state.has_pending_dodge:
+                    pause_attack_until = max(pause_attack_until, now + flash_state.dodge_delay_sec + 0.12)
+                    hp_monitor.snapshot_armed_dodge(now, img)
+                    if flash is not None:
                         logger.info(
-                            "⚡ 检测到敌方黄光 (%d,%d, %dx%d) → 右键化解 (#%d)",
+                            "⚡ 检测到敌方红光 (%d,%d, %dx%d) → 准备 %.0fms 后 Shift 闪避",
                             flash.cx,
                             flash.cy,
                             flash.h_span,
                             flash.v_span,
-                            parry_count,
+                            flash_state.dodge_delay_sec * 1000,
                         )
-                    else:
-                        session.press_key(VK_SHIFT, post_delay=0.04)
-                        dodge_count += 1
-                        pause_attack_until = now + 0.24
-                        logger.info(
-                            "⚡ 检测到敌方红光 (%d,%d, %dx%d) → Shift 闪避 (#%d)",
-                            flash.cx,
-                            flash.cy,
-                            flash.h_span,
-                            flash.v_span,
-                            dodge_count,
-                        )
+
+                if action == "parry":
+                    pause_attack_until = _execute_parry(now)
+                    parry_count += 1
+                    hp_monitor.record_defense("parry", parry_count, now, img)
+                    cx, cy = (det.cx, det.cy) if det else (0, 0)
+                    hs, vs = (det.h_span, det.v_span) if det else (0, 0)
+                    logger.info(
+                        "⚡ 检测到敌方黄光 (%d,%d, %dx%d) → 右键化解 (#%d)",
+                        cx,
+                        cy,
+                        hs,
+                        vs,
+                        parry_count,
+                    )
+                    continue
+                if action == "dodge":
+                    pause_attack_until = _execute_dodge(now)
+                    dodge_count += 1
+                    hp_monitor.record_defense("dodge", dodge_count, now, img)
+                    cx, cy = (det.cx, det.cy) if det else (0, 0)
+                    hs, vs = (det.h_span, det.v_span) if det else (0, 0)
+                    logger.info(
+                        "⚡ 触发敌方红光闪避 (%d,%d, %dx%d) → Left-Shift 闪避 (#%d)",
+                        cx,
+                        cy,
+                        hs,
+                        vs,
+                        dodge_count,
+                    )
                     continue
 
-            # 2. Periodic OCR status check (~1.0s interval) without blocking fast flash reactions
-            ocr_interval = 0.65 if not auto_combat else 1.05
-            if now - last_ocr_t >= ocr_interval:
+                # Fast below-character prompt check (only when not waiting on pending dodge)
+                if not flash_state.has_pending_dodge and (now - last_prompt_ocr_t) >= 0.22:
+                    h_img, w_img = img.shape[:2]
+                    px0 = max(0, w_img // 2 - 75)
+                    py0 = int(h_img * 0.61)
+                    pw, ph = 150, 82
+                    patch = img[py0 : min(h_img, py0 + ph), px0 : min(w_img, px0 + pw)]
+                    # Cheap pixel pre-filter (~0.1ms): only OCR tiny ROI if bright text pixels exist
+                    if patch.size > 0 and int((patch.max(axis=2) >= 220).sum()) >= 75:
+                        last_prompt_ocr_t = now
+                        p_items = session.ocr(img, roi=[px0, py0, pw, ph])
+                        p_text = " ".join(t for t, _, _ in p_items)
+                        if auto_parry and "化解" in p_text and flash_state.should_trigger("parry", now):
+                            pause_attack_until = _execute_parry(now)
+                            parry_count += 1
+                            hp_monitor.record_defense("parry", parry_count, now, img)
+                            logger.info("⚡ 检测到中央提示「化解」 → 右键化解 (#%d)", parry_count)
+                            continue
+                        if auto_dodge and "闪避" in p_text and flash_state.should_trigger("dodge", now):
+                            pause_attack_until = _execute_dodge(now)
+                            dodge_count += 1
+                            hp_monitor.record_defense("dodge", dodge_count, now, img)
+                            logger.info("⚡ 检测到中央提示「闪避」 → Left-Shift 闪避 (#%d)", dodge_count)
+                            continue
+
+            # 1b. Backend-only 0.5s HP bar telemetry & post-defense no-damage verification (<0.1ms)
+            for hp_line in hp_monitor.update(img, now):
+                logger.info("%s", hp_line)
+
+            # 2. Staggered micro-ROI OCR status checks (~15ms each instead of ~250ms full-screen!)
+            # Skip OCR completely while a red dodge timer is pending so reaction latency stays <35ms.
+            ocr_interval = 0.55 if not auto_combat else 0.48
+            if not flash_state.has_pending_dodge and (now - last_ocr_t >= ocr_interval):
                 last_ocr_t = now
-                items = session.ocr(img)
-                texts = [t for t, _, _ in items]
+                h_img, w_img = img.shape[:2]
+                slot = ocr_slot % 3
+                ocr_slot += 1
 
-                if session.dismiss_safe_if_refill(items):
-                    return False
-
-                defeat_texts = [t for t in texts if "击败" in t]
-                has_timer = any(re.search(r"\d{2}:\d{2}\.\d{2}", t) for t in texts)
-                has_world = session.is_main_world(items)
-                has_victory = any(("历练完成" in t or "历练成功" in t or "挑战成功" in t) for t in texts)
-
-                if defeat_texts or has_timer:
-                    saw_combat = True
-                    cur_prog = defeat_texts[0] if defeat_texts else "战斗中"
-                    if cur_prog != last_progress_log or (now - last_log_t > 8.0):
+                if slot == 0:
+                    # Top-left objective ('击败所有敌人')
+                    items = session.ocr(img, roi=[0, 120, min(360, w_img), 140])
+                    texts = [t for t, _, _ in items]
+                    defeat_texts = [t for t in texts if "击败" in t]
+                    if defeat_texts:
+                        saw_combat = True
+                        cur_prog = defeat_texts[0]
+                        if cur_prog != last_progress_log or (now - last_log_t > 8.0):
+                            logger.info(
+                                "Combat [%.1fs]: %s (parry=%d, dodge=%d)",
+                                now - t0,
+                                cur_prog,
+                                parry_count,
+                                dodge_count,
+                            )
+                            last_progress_log = cur_prog
+                            last_log_t = now
+                elif slot == 1:
+                    # Center banner ('历练完成' / '历练成功' / '挑战成功') + safety refill modal check
+                    cx0 = max(0, w_img // 2 - 260)
+                    items = session.ocr(img, roi=[cx0, 140, min(520, w_img - cx0), 260])
+                    if session.dismiss_safe_if_refill(items):
+                        return False
+                    texts = [t for t, _, _ in items]
+                    if any(("历练完成" in t or "历练成功" in t or "挑战成功" in t) for t, _, _ in items):
                         logger.info(
-                            "Combat [%.1fs]: %s (parry=%d, dodge=%d)",
+                            "Victory banner detected in %.1fs! (parry=%d, dodge=%d, %s)",
                             now - t0,
-                            cur_prog,
                             parry_count,
                             dodge_count,
+                            hp_monitor.summary(),
                         )
-                        last_progress_log = cur_prog
-                        last_log_t = now
-
-                if has_victory:
-                    logger.info(
-                        "Victory banner detected in %.1fs! (parry=%d, dodge=%d)",
-                        now - t0,
-                        parry_count,
-                        dodge_count,
-                    )
-                    session.sleep(1.0)
-                    return True
-
-                if saw_combat and has_world:
-                    logger.info(
-                        "Combat completed & returned to arena world in %.1fs! (parry=%d, dodge=%d)",
-                        now - t0,
-                        parry_count,
-                        dodge_count,
-                    )
-                    session.sleep(0.8)
-                    return True
-
-                if not saw_combat and has_world and (now - t0 > 18.0):
-                    if any("领取奖励" in t for t in texts):
+                        session.sleep(1.0)
                         return True
-                    logger.warning("Timed out waiting for combat HUD to appear.")
-                    return False
-
-                # Central text-prompt fallback (in case simplified-mode prompt is active)
-                if auto_combat and (auto_parry or auto_dodge):
-                    right_cut = int(img.shape[1] * 0.74)
-                    central_parry = auto_parry and any("化解" in t and b[0] < right_cut for t, b, _ in items)
-                    central_dodge = auto_dodge and any("闪避" in t and b[0] < right_cut for t, b, _ in items)
-                    if central_parry and flash_state.should_trigger("parry", now):
-                        mouse_click_flag(MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, 0.05)
-                        parry_count += 1
-                        pause_attack_until = now + 0.20
-                    elif central_dodge and flash_state.should_trigger("dodge", now):
-                        session.press_key(VK_SHIFT, post_delay=0.04)
-                        dodge_count += 1
-                        pause_attack_until = now + 0.22
+                else:
+                    # Bottom-right Main World HUD ('功能轮盘') — 16:10 safe (w=0)
+                    rx0 = max(0, w_img - 260)
+                    items = session.ocr(img, roi=[rx0, max(0, h_img - 100), 0, 0])
+                    has_world = session.is_main_world(items)
+                    if saw_combat and has_world:
+                        logger.info(
+                            "Combat completed & returned to arena world in %.1fs! (parry=%d, dodge=%d, %s)",
+                            now - t0,
+                            parry_count,
+                            dodge_count,
+                            hp_monitor.summary(),
+                        )
+                        session.sleep(0.8)
+                        return True
+                    if not saw_combat and has_world and (now - t0 > 18.0):
+                        full_items = session.ocr(img)
+                        if any("领取奖励" in t for t, _, _ in full_items):
+                            return True
+                        logger.warning("Timed out waiting for combat HUD to appear.")
+                        return False
 
             if not auto_combat:
-                session.sleep(0.25)
+                session.sleep(0.20)
                 continue
 
             # 3. Non-blocking offensive actions interleaved between high-FPS visual checks
-            if now - last_lock_t >= 2.2:
-                mouse_click_flag(MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, 0.025)
-                last_lock_t = now
+            if not flash_state.has_pending_dodge:
+                if now - last_lock_t >= 2.5:
+                    mouse_click_flag(MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, 0.025)
+                    last_lock_t = now
 
-            if now >= pause_attack_until:
-                if now - last_skill_t >= 1.8:
-                    session.press_key(VK_E, post_delay=0.04)
-                    session.press_key(VK_Q, post_delay=0.04)
-                    last_skill_t = now
-                elif now - last_attack_t >= 0.11:
-                    mouse_click_flag(MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, 0.045)
-                    last_attack_t = now
+                if now >= pause_attack_until:
+                    if now - last_e_t >= 3.5:
+                        send_key_tap(VK_E, SCAN_E, 0.03)
+                        last_e_t = now
+                    elif now - last_q_t >= 6.2:
+                        send_key_tap(VK_Q, SCAN_Q, 0.03)
+                        last_q_t = now
+                    elif now - last_attack_t >= 0.13:
+                        mouse_click_flag(MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, 0.04)
+                        last_attack_t = now
 
-            # Maintain ~25-30 FPS pacing without hogging CPU
+            # Maintain ~30 FPS pacing without hogging CPU
             elapsed = time.monotonic() - loop_t0
-            if elapsed < 0.032:
-                time.sleep(0.032 - elapsed)
+            if elapsed < 0.028:
+                time.sleep(0.028 - elapsed)
 
-        logger.warning("Combat exceeded safety timeout (%.1fs).", max_sec)
+        logger.warning("Combat exceeded safety timeout (%.1fs, %s).", max_sec, hp_monitor.summary())
         return False
     finally:
         session.release_all_inputs()
