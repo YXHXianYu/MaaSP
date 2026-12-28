@@ -134,7 +134,7 @@
         {
             "name": "SendGifts",
             "label": "🎁 自动送礼",
-            "description": "三阶段自动买礼物与送礼：① 扫描背包储备并解析角色喜好（内置缓存 + 新角色自动扫送礼指南）→ ② 银河商港统一补买缺口（带银币保留下限保护）→ ③ 自动传送事务所批量送满喜好礼物。支持 1~10 顺位优先级与单角色自定义配比。",
+            "description": "按角色 1~10 顺位自动查库存、商港补买并赴事务所送礼（每日上限 12 次）。",
             "entry": "SP_GiftDailySend",
             "option": [
                 "GiftDefaultRatio",
@@ -1326,13 +1326,13 @@
         },
         "GiftDefaultRatio": {
             "type": "select",
-            "label": "默认金/紫送礼配比（总计 ≤ 3）",
-            "description": "所有选择「跟随全局默认」的角色统一使用此配比（默认紫 3 / 金 0）。",
+            "label": "默认配比",
+            "description": "单人每日金/紫配比（上限 3）。",
             "default_case": "P3G0",
             "cases": [
                 {
                     "name": "P3G0",
-                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "label": "紫3 金0",
                     "pipeline_override": {
                         "SP_Gift_CfgGlobal": {
                             "attach": {
@@ -1343,7 +1343,7 @@
                 },
                 {
                     "name": "G1P2",
-                    "label": "金 1 / 紫 2",
+                    "label": "金1 紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgGlobal": {
                             "attach": {
@@ -1354,7 +1354,7 @@
                 },
                 {
                     "name": "G2P1",
-                    "label": "金 2 / 紫 1",
+                    "label": "金2 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgGlobal": {
                             "attach": {
@@ -1365,7 +1365,7 @@
                 },
                 {
                     "name": "G3P0",
-                    "label": "金 3 / 紫 0",
+                    "label": "金3 紫0",
                     "pipeline_override": {
                         "SP_Gift_CfgGlobal": {
                             "attach": {
@@ -1376,7 +1376,7 @@
                 },
                 {
                     "name": "P2G0",
-                    "label": "紫 2 / 金 0",
+                    "label": "紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgGlobal": {
                             "attach": {
@@ -1387,7 +1387,7 @@
                 },
                 {
                     "name": "P1G0",
-                    "label": "紫 1 / 金 0",
+                    "label": "紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgGlobal": {
                             "attach": {
@@ -1398,7 +1398,7 @@
                 },
                 {
                     "name": "G1P1",
-                    "label": "金 1 / 紫 1",
+                    "label": "金1 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgGlobal": {
                             "attach": {
@@ -1409,7 +1409,7 @@
                 },
                 {
                     "name": "G2P0",
-                    "label": "金 2 / 紫 0",
+                    "label": "金2",
                     "pipeline_override": {
                         "SP_Gift_CfgGlobal": {
                             "attach": {
@@ -1420,7 +1420,7 @@
                 },
                 {
                     "name": "G1P0",
-                    "label": "金 1 / 紫 0",
+                    "label": "金1",
                     "pipeline_override": {
                         "SP_Gift_CfgGlobal": {
                             "attach": {
@@ -1433,8 +1433,8 @@
         },
         "GiftDefaultAutoBuyGold": {
             "type": "switch",
-            "label": "金色礼物不足时自动购买（默认）",
-            "description": "开启后，当金色喜好礼物库存不足时前往「银河商港 → 礼物」自动补买（10,000 银币/个）。",
+            "label": "自动买金礼",
+            "description": "金礼不足时商港补买（1万/个）。",
             "default_case": "No",
             "cases": [
                 {
@@ -1461,8 +1461,8 @@
         },
         "GiftDefaultAutoBuyPurple": {
             "type": "switch",
-            "label": "紫色礼物不足时自动购买（默认）",
-            "description": "开启后，当紫色喜好礼物库存不足时前往「银河商港 → 礼物」自动补买（2,000 银币/个）。",
+            "label": "自动买紫礼",
+            "description": "紫礼不足时商港补买（2千/个）。",
             "default_case": "Yes",
             "cases": [
                 {
@@ -1489,13 +1489,13 @@
         },
         "GiftMinCoinReserve": {
             "type": "select",
-            "label": "银币最低保留余额",
-            "description": "银河商港自动采购安全线：余额低于此值时停止补买，防止掏空银币。",
+            "label": "保留银币",
+            "description": "低于此余额时停止补买。",
             "default_case": "Keep50k",
             "cases": [
                 {
                     "name": "Keep50k",
-                    "label": "保留 ≥ 50,000（推荐）",
+                    "label": "5万",
                     "pipeline_override": {
                         "SP_Gift_CfgGlobal": {
                             "attach": {
@@ -1506,7 +1506,7 @@
                 },
                 {
                     "name": "Keep100k",
-                    "label": "保留 ≥ 100,000",
+                    "label": "10万",
                     "pipeline_override": {
                         "SP_Gift_CfgGlobal": {
                             "attach": {
@@ -1517,7 +1517,7 @@
                 },
                 {
                     "name": "Keep200k",
-                    "label": "保留 ≥ 200,000",
+                    "label": "20万",
                     "pipeline_override": {
                         "SP_Gift_CfgGlobal": {
                             "attach": {
@@ -1528,7 +1528,7 @@
                 },
                 {
                     "name": "NoLimit",
-                    "label": "不设下限 (0)",
+                    "label": "不限",
                     "pipeline_override": {
                         "SP_Gift_CfgGlobal": {
                             "attach": {
@@ -1541,13 +1541,12 @@
         },
         "GiftSlot1": {
             "type": "select",
-            "label": "优先级 1 角色",
-            "description": "第 1 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "label": "角色 1",
             "default_case": "None",
             "cases": [
                 {
                     "name": "None",
-                    "label": "不使用",
+                    "label": "无",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot1": {
                             "attach": {
@@ -1754,7 +1753,7 @@
                 },
                 {
                     "name": "CustomName",
-                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "label": "自定义角色",
                     "option": [
                         "GiftSlot1CustomName",
                         "GiftSlot1Mode"
@@ -1771,12 +1770,12 @@
         },
         "GiftSlot1CustomName": {
             "type": "input",
-            "label": "优先级 1 自定义角色名",
-            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "label": "角色名",
+            "description": "填「同谋」页角色全名。",
             "inputs": [
                 {
                     "name": "custom_name",
-                    "label": "角色名",
+                    "label": "名称",
                     "default": "",
                     "pipeline_type": "string"
                 }
@@ -1791,12 +1790,12 @@
         },
         "GiftSlot1Mode": {
             "type": "select",
-            "label": "优先级 1 送礼策略",
+            "label": "策略",
             "default_case": "Default",
             "cases": [
                 {
                     "name": "Default",
-                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "label": "默认",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot1": {
                             "attach": {
@@ -1807,7 +1806,7 @@
                 },
                 {
                     "name": "Custom",
-                    "label": "自定义该角色配比与补买",
+                    "label": "自定义",
                     "option": [
                         "GiftSlot1Ratio",
                         "GiftSlot1AutoBuyGold",
@@ -1825,12 +1824,12 @@
         },
         "GiftSlot1Ratio": {
             "type": "select",
-            "label": "优先级 1 金/紫配比（≤ 3）",
+            "label": "配比",
             "default_case": "P3G0",
             "cases": [
                 {
                     "name": "P3G0",
-                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "label": "紫3 金0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot1": {
                             "attach": {
@@ -1841,7 +1840,7 @@
                 },
                 {
                     "name": "G1P2",
-                    "label": "金 1 / 紫 2",
+                    "label": "金1 紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot1": {
                             "attach": {
@@ -1852,7 +1851,7 @@
                 },
                 {
                     "name": "G2P1",
-                    "label": "金 2 / 紫 1",
+                    "label": "金2 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot1": {
                             "attach": {
@@ -1863,7 +1862,7 @@
                 },
                 {
                     "name": "G3P0",
-                    "label": "金 3 / 紫 0",
+                    "label": "金3 紫0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot1": {
                             "attach": {
@@ -1874,7 +1873,7 @@
                 },
                 {
                     "name": "P2G0",
-                    "label": "紫 2 / 金 0",
+                    "label": "紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot1": {
                             "attach": {
@@ -1885,7 +1884,7 @@
                 },
                 {
                     "name": "P1G0",
-                    "label": "紫 1 / 金 0",
+                    "label": "紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot1": {
                             "attach": {
@@ -1896,7 +1895,7 @@
                 },
                 {
                     "name": "G1P1",
-                    "label": "金 1 / 紫 1",
+                    "label": "金1 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot1": {
                             "attach": {
@@ -1907,7 +1906,7 @@
                 },
                 {
                     "name": "G2P0",
-                    "label": "金 2 / 紫 0",
+                    "label": "金2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot1": {
                             "attach": {
@@ -1918,7 +1917,7 @@
                 },
                 {
                     "name": "G1P0",
-                    "label": "金 1 / 紫 0",
+                    "label": "金1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot1": {
                             "attach": {
@@ -1931,7 +1930,7 @@
         },
         "GiftSlot1AutoBuyGold": {
             "type": "switch",
-            "label": "优先级 1 金色不足自动购买",
+            "label": "买金礼",
             "default_case": "No",
             "cases": [
                 {
@@ -1958,7 +1957,7 @@
         },
         "GiftSlot1AutoBuyPurple": {
             "type": "switch",
-            "label": "优先级 1 紫色不足自动购买",
+            "label": "买紫礼",
             "default_case": "Yes",
             "cases": [
                 {
@@ -1985,13 +1984,12 @@
         },
         "GiftSlot2": {
             "type": "select",
-            "label": "优先级 2 角色",
-            "description": "第 2 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "label": "角色 2",
             "default_case": "None",
             "cases": [
                 {
                     "name": "None",
-                    "label": "不使用",
+                    "label": "无",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot2": {
                             "attach": {
@@ -2198,7 +2196,7 @@
                 },
                 {
                     "name": "CustomName",
-                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "label": "自定义角色",
                     "option": [
                         "GiftSlot2CustomName",
                         "GiftSlot2Mode"
@@ -2215,12 +2213,12 @@
         },
         "GiftSlot2CustomName": {
             "type": "input",
-            "label": "优先级 2 自定义角色名",
-            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "label": "角色名",
+            "description": "填「同谋」页角色全名。",
             "inputs": [
                 {
                     "name": "custom_name",
-                    "label": "角色名",
+                    "label": "名称",
                     "default": "",
                     "pipeline_type": "string"
                 }
@@ -2235,12 +2233,12 @@
         },
         "GiftSlot2Mode": {
             "type": "select",
-            "label": "优先级 2 送礼策略",
+            "label": "策略",
             "default_case": "Default",
             "cases": [
                 {
                     "name": "Default",
-                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "label": "默认",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot2": {
                             "attach": {
@@ -2251,7 +2249,7 @@
                 },
                 {
                     "name": "Custom",
-                    "label": "自定义该角色配比与补买",
+                    "label": "自定义",
                     "option": [
                         "GiftSlot2Ratio",
                         "GiftSlot2AutoBuyGold",
@@ -2269,12 +2267,12 @@
         },
         "GiftSlot2Ratio": {
             "type": "select",
-            "label": "优先级 2 金/紫配比（≤ 3）",
+            "label": "配比",
             "default_case": "P3G0",
             "cases": [
                 {
                     "name": "P3G0",
-                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "label": "紫3 金0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot2": {
                             "attach": {
@@ -2285,7 +2283,7 @@
                 },
                 {
                     "name": "G1P2",
-                    "label": "金 1 / 紫 2",
+                    "label": "金1 紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot2": {
                             "attach": {
@@ -2296,7 +2294,7 @@
                 },
                 {
                     "name": "G2P1",
-                    "label": "金 2 / 紫 1",
+                    "label": "金2 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot2": {
                             "attach": {
@@ -2307,7 +2305,7 @@
                 },
                 {
                     "name": "G3P0",
-                    "label": "金 3 / 紫 0",
+                    "label": "金3 紫0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot2": {
                             "attach": {
@@ -2318,7 +2316,7 @@
                 },
                 {
                     "name": "P2G0",
-                    "label": "紫 2 / 金 0",
+                    "label": "紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot2": {
                             "attach": {
@@ -2329,7 +2327,7 @@
                 },
                 {
                     "name": "P1G0",
-                    "label": "紫 1 / 金 0",
+                    "label": "紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot2": {
                             "attach": {
@@ -2340,7 +2338,7 @@
                 },
                 {
                     "name": "G1P1",
-                    "label": "金 1 / 紫 1",
+                    "label": "金1 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot2": {
                             "attach": {
@@ -2351,7 +2349,7 @@
                 },
                 {
                     "name": "G2P0",
-                    "label": "金 2 / 紫 0",
+                    "label": "金2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot2": {
                             "attach": {
@@ -2362,7 +2360,7 @@
                 },
                 {
                     "name": "G1P0",
-                    "label": "金 1 / 紫 0",
+                    "label": "金1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot2": {
                             "attach": {
@@ -2375,7 +2373,7 @@
         },
         "GiftSlot2AutoBuyGold": {
             "type": "switch",
-            "label": "优先级 2 金色不足自动购买",
+            "label": "买金礼",
             "default_case": "No",
             "cases": [
                 {
@@ -2402,7 +2400,7 @@
         },
         "GiftSlot2AutoBuyPurple": {
             "type": "switch",
-            "label": "优先级 2 紫色不足自动购买",
+            "label": "买紫礼",
             "default_case": "Yes",
             "cases": [
                 {
@@ -2429,13 +2427,12 @@
         },
         "GiftSlot3": {
             "type": "select",
-            "label": "优先级 3 角色",
-            "description": "第 3 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "label": "角色 3",
             "default_case": "None",
             "cases": [
                 {
                     "name": "None",
-                    "label": "不使用",
+                    "label": "无",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot3": {
                             "attach": {
@@ -2642,7 +2639,7 @@
                 },
                 {
                     "name": "CustomName",
-                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "label": "自定义角色",
                     "option": [
                         "GiftSlot3CustomName",
                         "GiftSlot3Mode"
@@ -2659,12 +2656,12 @@
         },
         "GiftSlot3CustomName": {
             "type": "input",
-            "label": "优先级 3 自定义角色名",
-            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "label": "角色名",
+            "description": "填「同谋」页角色全名。",
             "inputs": [
                 {
                     "name": "custom_name",
-                    "label": "角色名",
+                    "label": "名称",
                     "default": "",
                     "pipeline_type": "string"
                 }
@@ -2679,12 +2676,12 @@
         },
         "GiftSlot3Mode": {
             "type": "select",
-            "label": "优先级 3 送礼策略",
+            "label": "策略",
             "default_case": "Default",
             "cases": [
                 {
                     "name": "Default",
-                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "label": "默认",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot3": {
                             "attach": {
@@ -2695,7 +2692,7 @@
                 },
                 {
                     "name": "Custom",
-                    "label": "自定义该角色配比与补买",
+                    "label": "自定义",
                     "option": [
                         "GiftSlot3Ratio",
                         "GiftSlot3AutoBuyGold",
@@ -2713,12 +2710,12 @@
         },
         "GiftSlot3Ratio": {
             "type": "select",
-            "label": "优先级 3 金/紫配比（≤ 3）",
+            "label": "配比",
             "default_case": "P3G0",
             "cases": [
                 {
                     "name": "P3G0",
-                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "label": "紫3 金0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot3": {
                             "attach": {
@@ -2729,7 +2726,7 @@
                 },
                 {
                     "name": "G1P2",
-                    "label": "金 1 / 紫 2",
+                    "label": "金1 紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot3": {
                             "attach": {
@@ -2740,7 +2737,7 @@
                 },
                 {
                     "name": "G2P1",
-                    "label": "金 2 / 紫 1",
+                    "label": "金2 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot3": {
                             "attach": {
@@ -2751,7 +2748,7 @@
                 },
                 {
                     "name": "G3P0",
-                    "label": "金 3 / 紫 0",
+                    "label": "金3 紫0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot3": {
                             "attach": {
@@ -2762,7 +2759,7 @@
                 },
                 {
                     "name": "P2G0",
-                    "label": "紫 2 / 金 0",
+                    "label": "紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot3": {
                             "attach": {
@@ -2773,7 +2770,7 @@
                 },
                 {
                     "name": "P1G0",
-                    "label": "紫 1 / 金 0",
+                    "label": "紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot3": {
                             "attach": {
@@ -2784,7 +2781,7 @@
                 },
                 {
                     "name": "G1P1",
-                    "label": "金 1 / 紫 1",
+                    "label": "金1 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot3": {
                             "attach": {
@@ -2795,7 +2792,7 @@
                 },
                 {
                     "name": "G2P0",
-                    "label": "金 2 / 紫 0",
+                    "label": "金2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot3": {
                             "attach": {
@@ -2806,7 +2803,7 @@
                 },
                 {
                     "name": "G1P0",
-                    "label": "金 1 / 紫 0",
+                    "label": "金1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot3": {
                             "attach": {
@@ -2819,7 +2816,7 @@
         },
         "GiftSlot3AutoBuyGold": {
             "type": "switch",
-            "label": "优先级 3 金色不足自动购买",
+            "label": "买金礼",
             "default_case": "No",
             "cases": [
                 {
@@ -2846,7 +2843,7 @@
         },
         "GiftSlot3AutoBuyPurple": {
             "type": "switch",
-            "label": "优先级 3 紫色不足自动购买",
+            "label": "买紫礼",
             "default_case": "Yes",
             "cases": [
                 {
@@ -2873,13 +2870,12 @@
         },
         "GiftSlot4": {
             "type": "select",
-            "label": "优先级 4 角色",
-            "description": "第 4 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "label": "角色 4",
             "default_case": "None",
             "cases": [
                 {
                     "name": "None",
-                    "label": "不使用",
+                    "label": "无",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot4": {
                             "attach": {
@@ -3086,7 +3082,7 @@
                 },
                 {
                     "name": "CustomName",
-                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "label": "自定义角色",
                     "option": [
                         "GiftSlot4CustomName",
                         "GiftSlot4Mode"
@@ -3103,12 +3099,12 @@
         },
         "GiftSlot4CustomName": {
             "type": "input",
-            "label": "优先级 4 自定义角色名",
-            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "label": "角色名",
+            "description": "填「同谋」页角色全名。",
             "inputs": [
                 {
                     "name": "custom_name",
-                    "label": "角色名",
+                    "label": "名称",
                     "default": "",
                     "pipeline_type": "string"
                 }
@@ -3123,12 +3119,12 @@
         },
         "GiftSlot4Mode": {
             "type": "select",
-            "label": "优先级 4 送礼策略",
+            "label": "策略",
             "default_case": "Default",
             "cases": [
                 {
                     "name": "Default",
-                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "label": "默认",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot4": {
                             "attach": {
@@ -3139,7 +3135,7 @@
                 },
                 {
                     "name": "Custom",
-                    "label": "自定义该角色配比与补买",
+                    "label": "自定义",
                     "option": [
                         "GiftSlot4Ratio",
                         "GiftSlot4AutoBuyGold",
@@ -3157,12 +3153,12 @@
         },
         "GiftSlot4Ratio": {
             "type": "select",
-            "label": "优先级 4 金/紫配比（≤ 3）",
+            "label": "配比",
             "default_case": "P3G0",
             "cases": [
                 {
                     "name": "P3G0",
-                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "label": "紫3 金0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot4": {
                             "attach": {
@@ -3173,7 +3169,7 @@
                 },
                 {
                     "name": "G1P2",
-                    "label": "金 1 / 紫 2",
+                    "label": "金1 紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot4": {
                             "attach": {
@@ -3184,7 +3180,7 @@
                 },
                 {
                     "name": "G2P1",
-                    "label": "金 2 / 紫 1",
+                    "label": "金2 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot4": {
                             "attach": {
@@ -3195,7 +3191,7 @@
                 },
                 {
                     "name": "G3P0",
-                    "label": "金 3 / 紫 0",
+                    "label": "金3 紫0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot4": {
                             "attach": {
@@ -3206,7 +3202,7 @@
                 },
                 {
                     "name": "P2G0",
-                    "label": "紫 2 / 金 0",
+                    "label": "紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot4": {
                             "attach": {
@@ -3217,7 +3213,7 @@
                 },
                 {
                     "name": "P1G0",
-                    "label": "紫 1 / 金 0",
+                    "label": "紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot4": {
                             "attach": {
@@ -3228,7 +3224,7 @@
                 },
                 {
                     "name": "G1P1",
-                    "label": "金 1 / 紫 1",
+                    "label": "金1 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot4": {
                             "attach": {
@@ -3239,7 +3235,7 @@
                 },
                 {
                     "name": "G2P0",
-                    "label": "金 2 / 紫 0",
+                    "label": "金2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot4": {
                             "attach": {
@@ -3250,7 +3246,7 @@
                 },
                 {
                     "name": "G1P0",
-                    "label": "金 1 / 紫 0",
+                    "label": "金1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot4": {
                             "attach": {
@@ -3263,7 +3259,7 @@
         },
         "GiftSlot4AutoBuyGold": {
             "type": "switch",
-            "label": "优先级 4 金色不足自动购买",
+            "label": "买金礼",
             "default_case": "No",
             "cases": [
                 {
@@ -3290,7 +3286,7 @@
         },
         "GiftSlot4AutoBuyPurple": {
             "type": "switch",
-            "label": "优先级 4 紫色不足自动购买",
+            "label": "买紫礼",
             "default_case": "Yes",
             "cases": [
                 {
@@ -3317,13 +3313,12 @@
         },
         "GiftSlot5": {
             "type": "select",
-            "label": "优先级 5 角色",
-            "description": "第 5 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "label": "角色 5",
             "default_case": "None",
             "cases": [
                 {
                     "name": "None",
-                    "label": "不使用",
+                    "label": "无",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot5": {
                             "attach": {
@@ -3530,7 +3525,7 @@
                 },
                 {
                     "name": "CustomName",
-                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "label": "自定义角色",
                     "option": [
                         "GiftSlot5CustomName",
                         "GiftSlot5Mode"
@@ -3547,12 +3542,12 @@
         },
         "GiftSlot5CustomName": {
             "type": "input",
-            "label": "优先级 5 自定义角色名",
-            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "label": "角色名",
+            "description": "填「同谋」页角色全名。",
             "inputs": [
                 {
                     "name": "custom_name",
-                    "label": "角色名",
+                    "label": "名称",
                     "default": "",
                     "pipeline_type": "string"
                 }
@@ -3567,12 +3562,12 @@
         },
         "GiftSlot5Mode": {
             "type": "select",
-            "label": "优先级 5 送礼策略",
+            "label": "策略",
             "default_case": "Default",
             "cases": [
                 {
                     "name": "Default",
-                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "label": "默认",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot5": {
                             "attach": {
@@ -3583,7 +3578,7 @@
                 },
                 {
                     "name": "Custom",
-                    "label": "自定义该角色配比与补买",
+                    "label": "自定义",
                     "option": [
                         "GiftSlot5Ratio",
                         "GiftSlot5AutoBuyGold",
@@ -3601,12 +3596,12 @@
         },
         "GiftSlot5Ratio": {
             "type": "select",
-            "label": "优先级 5 金/紫配比（≤ 3）",
+            "label": "配比",
             "default_case": "P3G0",
             "cases": [
                 {
                     "name": "P3G0",
-                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "label": "紫3 金0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot5": {
                             "attach": {
@@ -3617,7 +3612,7 @@
                 },
                 {
                     "name": "G1P2",
-                    "label": "金 1 / 紫 2",
+                    "label": "金1 紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot5": {
                             "attach": {
@@ -3628,7 +3623,7 @@
                 },
                 {
                     "name": "G2P1",
-                    "label": "金 2 / 紫 1",
+                    "label": "金2 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot5": {
                             "attach": {
@@ -3639,7 +3634,7 @@
                 },
                 {
                     "name": "G3P0",
-                    "label": "金 3 / 紫 0",
+                    "label": "金3 紫0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot5": {
                             "attach": {
@@ -3650,7 +3645,7 @@
                 },
                 {
                     "name": "P2G0",
-                    "label": "紫 2 / 金 0",
+                    "label": "紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot5": {
                             "attach": {
@@ -3661,7 +3656,7 @@
                 },
                 {
                     "name": "P1G0",
-                    "label": "紫 1 / 金 0",
+                    "label": "紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot5": {
                             "attach": {
@@ -3672,7 +3667,7 @@
                 },
                 {
                     "name": "G1P1",
-                    "label": "金 1 / 紫 1",
+                    "label": "金1 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot5": {
                             "attach": {
@@ -3683,7 +3678,7 @@
                 },
                 {
                     "name": "G2P0",
-                    "label": "金 2 / 紫 0",
+                    "label": "金2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot5": {
                             "attach": {
@@ -3694,7 +3689,7 @@
                 },
                 {
                     "name": "G1P0",
-                    "label": "金 1 / 紫 0",
+                    "label": "金1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot5": {
                             "attach": {
@@ -3707,7 +3702,7 @@
         },
         "GiftSlot5AutoBuyGold": {
             "type": "switch",
-            "label": "优先级 5 金色不足自动购买",
+            "label": "买金礼",
             "default_case": "No",
             "cases": [
                 {
@@ -3734,7 +3729,7 @@
         },
         "GiftSlot5AutoBuyPurple": {
             "type": "switch",
-            "label": "优先级 5 紫色不足自动购买",
+            "label": "买紫礼",
             "default_case": "Yes",
             "cases": [
                 {
@@ -3761,13 +3756,12 @@
         },
         "GiftSlot6": {
             "type": "select",
-            "label": "优先级 6 角色",
-            "description": "第 6 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "label": "角色 6",
             "default_case": "None",
             "cases": [
                 {
                     "name": "None",
-                    "label": "不使用",
+                    "label": "无",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot6": {
                             "attach": {
@@ -3974,7 +3968,7 @@
                 },
                 {
                     "name": "CustomName",
-                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "label": "自定义角色",
                     "option": [
                         "GiftSlot6CustomName",
                         "GiftSlot6Mode"
@@ -3991,12 +3985,12 @@
         },
         "GiftSlot6CustomName": {
             "type": "input",
-            "label": "优先级 6 自定义角色名",
-            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "label": "角色名",
+            "description": "填「同谋」页角色全名。",
             "inputs": [
                 {
                     "name": "custom_name",
-                    "label": "角色名",
+                    "label": "名称",
                     "default": "",
                     "pipeline_type": "string"
                 }
@@ -4011,12 +4005,12 @@
         },
         "GiftSlot6Mode": {
             "type": "select",
-            "label": "优先级 6 送礼策略",
+            "label": "策略",
             "default_case": "Default",
             "cases": [
                 {
                     "name": "Default",
-                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "label": "默认",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot6": {
                             "attach": {
@@ -4027,7 +4021,7 @@
                 },
                 {
                     "name": "Custom",
-                    "label": "自定义该角色配比与补买",
+                    "label": "自定义",
                     "option": [
                         "GiftSlot6Ratio",
                         "GiftSlot6AutoBuyGold",
@@ -4045,12 +4039,12 @@
         },
         "GiftSlot6Ratio": {
             "type": "select",
-            "label": "优先级 6 金/紫配比（≤ 3）",
+            "label": "配比",
             "default_case": "P3G0",
             "cases": [
                 {
                     "name": "P3G0",
-                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "label": "紫3 金0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot6": {
                             "attach": {
@@ -4061,7 +4055,7 @@
                 },
                 {
                     "name": "G1P2",
-                    "label": "金 1 / 紫 2",
+                    "label": "金1 紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot6": {
                             "attach": {
@@ -4072,7 +4066,7 @@
                 },
                 {
                     "name": "G2P1",
-                    "label": "金 2 / 紫 1",
+                    "label": "金2 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot6": {
                             "attach": {
@@ -4083,7 +4077,7 @@
                 },
                 {
                     "name": "G3P0",
-                    "label": "金 3 / 紫 0",
+                    "label": "金3 紫0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot6": {
                             "attach": {
@@ -4094,7 +4088,7 @@
                 },
                 {
                     "name": "P2G0",
-                    "label": "紫 2 / 金 0",
+                    "label": "紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot6": {
                             "attach": {
@@ -4105,7 +4099,7 @@
                 },
                 {
                     "name": "P1G0",
-                    "label": "紫 1 / 金 0",
+                    "label": "紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot6": {
                             "attach": {
@@ -4116,7 +4110,7 @@
                 },
                 {
                     "name": "G1P1",
-                    "label": "金 1 / 紫 1",
+                    "label": "金1 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot6": {
                             "attach": {
@@ -4127,7 +4121,7 @@
                 },
                 {
                     "name": "G2P0",
-                    "label": "金 2 / 紫 0",
+                    "label": "金2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot6": {
                             "attach": {
@@ -4138,7 +4132,7 @@
                 },
                 {
                     "name": "G1P0",
-                    "label": "金 1 / 紫 0",
+                    "label": "金1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot6": {
                             "attach": {
@@ -4151,7 +4145,7 @@
         },
         "GiftSlot6AutoBuyGold": {
             "type": "switch",
-            "label": "优先级 6 金色不足自动购买",
+            "label": "买金礼",
             "default_case": "No",
             "cases": [
                 {
@@ -4178,7 +4172,7 @@
         },
         "GiftSlot6AutoBuyPurple": {
             "type": "switch",
-            "label": "优先级 6 紫色不足自动购买",
+            "label": "买紫礼",
             "default_case": "Yes",
             "cases": [
                 {
@@ -4205,13 +4199,12 @@
         },
         "GiftSlot7": {
             "type": "select",
-            "label": "优先级 7 角色",
-            "description": "第 7 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "label": "角色 7",
             "default_case": "None",
             "cases": [
                 {
                     "name": "None",
-                    "label": "不使用",
+                    "label": "无",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot7": {
                             "attach": {
@@ -4418,7 +4411,7 @@
                 },
                 {
                     "name": "CustomName",
-                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "label": "自定义角色",
                     "option": [
                         "GiftSlot7CustomName",
                         "GiftSlot7Mode"
@@ -4435,12 +4428,12 @@
         },
         "GiftSlot7CustomName": {
             "type": "input",
-            "label": "优先级 7 自定义角色名",
-            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "label": "角色名",
+            "description": "填「同谋」页角色全名。",
             "inputs": [
                 {
                     "name": "custom_name",
-                    "label": "角色名",
+                    "label": "名称",
                     "default": "",
                     "pipeline_type": "string"
                 }
@@ -4455,12 +4448,12 @@
         },
         "GiftSlot7Mode": {
             "type": "select",
-            "label": "优先级 7 送礼策略",
+            "label": "策略",
             "default_case": "Default",
             "cases": [
                 {
                     "name": "Default",
-                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "label": "默认",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot7": {
                             "attach": {
@@ -4471,7 +4464,7 @@
                 },
                 {
                     "name": "Custom",
-                    "label": "自定义该角色配比与补买",
+                    "label": "自定义",
                     "option": [
                         "GiftSlot7Ratio",
                         "GiftSlot7AutoBuyGold",
@@ -4489,12 +4482,12 @@
         },
         "GiftSlot7Ratio": {
             "type": "select",
-            "label": "优先级 7 金/紫配比（≤ 3）",
+            "label": "配比",
             "default_case": "P3G0",
             "cases": [
                 {
                     "name": "P3G0",
-                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "label": "紫3 金0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot7": {
                             "attach": {
@@ -4505,7 +4498,7 @@
                 },
                 {
                     "name": "G1P2",
-                    "label": "金 1 / 紫 2",
+                    "label": "金1 紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot7": {
                             "attach": {
@@ -4516,7 +4509,7 @@
                 },
                 {
                     "name": "G2P1",
-                    "label": "金 2 / 紫 1",
+                    "label": "金2 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot7": {
                             "attach": {
@@ -4527,7 +4520,7 @@
                 },
                 {
                     "name": "G3P0",
-                    "label": "金 3 / 紫 0",
+                    "label": "金3 紫0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot7": {
                             "attach": {
@@ -4538,7 +4531,7 @@
                 },
                 {
                     "name": "P2G0",
-                    "label": "紫 2 / 金 0",
+                    "label": "紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot7": {
                             "attach": {
@@ -4549,7 +4542,7 @@
                 },
                 {
                     "name": "P1G0",
-                    "label": "紫 1 / 金 0",
+                    "label": "紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot7": {
                             "attach": {
@@ -4560,7 +4553,7 @@
                 },
                 {
                     "name": "G1P1",
-                    "label": "金 1 / 紫 1",
+                    "label": "金1 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot7": {
                             "attach": {
@@ -4571,7 +4564,7 @@
                 },
                 {
                     "name": "G2P0",
-                    "label": "金 2 / 紫 0",
+                    "label": "金2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot7": {
                             "attach": {
@@ -4582,7 +4575,7 @@
                 },
                 {
                     "name": "G1P0",
-                    "label": "金 1 / 紫 0",
+                    "label": "金1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot7": {
                             "attach": {
@@ -4595,7 +4588,7 @@
         },
         "GiftSlot7AutoBuyGold": {
             "type": "switch",
-            "label": "优先级 7 金色不足自动购买",
+            "label": "买金礼",
             "default_case": "No",
             "cases": [
                 {
@@ -4622,7 +4615,7 @@
         },
         "GiftSlot7AutoBuyPurple": {
             "type": "switch",
-            "label": "优先级 7 紫色不足自动购买",
+            "label": "买紫礼",
             "default_case": "Yes",
             "cases": [
                 {
@@ -4649,13 +4642,12 @@
         },
         "GiftSlot8": {
             "type": "select",
-            "label": "优先级 8 角色",
-            "description": "第 8 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "label": "角色 8",
             "default_case": "None",
             "cases": [
                 {
                     "name": "None",
-                    "label": "不使用",
+                    "label": "无",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot8": {
                             "attach": {
@@ -4862,7 +4854,7 @@
                 },
                 {
                     "name": "CustomName",
-                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "label": "自定义角色",
                     "option": [
                         "GiftSlot8CustomName",
                         "GiftSlot8Mode"
@@ -4879,12 +4871,12 @@
         },
         "GiftSlot8CustomName": {
             "type": "input",
-            "label": "优先级 8 自定义角色名",
-            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "label": "角色名",
+            "description": "填「同谋」页角色全名。",
             "inputs": [
                 {
                     "name": "custom_name",
-                    "label": "角色名",
+                    "label": "名称",
                     "default": "",
                     "pipeline_type": "string"
                 }
@@ -4899,12 +4891,12 @@
         },
         "GiftSlot8Mode": {
             "type": "select",
-            "label": "优先级 8 送礼策略",
+            "label": "策略",
             "default_case": "Default",
             "cases": [
                 {
                     "name": "Default",
-                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "label": "默认",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot8": {
                             "attach": {
@@ -4915,7 +4907,7 @@
                 },
                 {
                     "name": "Custom",
-                    "label": "自定义该角色配比与补买",
+                    "label": "自定义",
                     "option": [
                         "GiftSlot8Ratio",
                         "GiftSlot8AutoBuyGold",
@@ -4933,12 +4925,12 @@
         },
         "GiftSlot8Ratio": {
             "type": "select",
-            "label": "优先级 8 金/紫配比（≤ 3）",
+            "label": "配比",
             "default_case": "P3G0",
             "cases": [
                 {
                     "name": "P3G0",
-                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "label": "紫3 金0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot8": {
                             "attach": {
@@ -4949,7 +4941,7 @@
                 },
                 {
                     "name": "G1P2",
-                    "label": "金 1 / 紫 2",
+                    "label": "金1 紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot8": {
                             "attach": {
@@ -4960,7 +4952,7 @@
                 },
                 {
                     "name": "G2P1",
-                    "label": "金 2 / 紫 1",
+                    "label": "金2 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot8": {
                             "attach": {
@@ -4971,7 +4963,7 @@
                 },
                 {
                     "name": "G3P0",
-                    "label": "金 3 / 紫 0",
+                    "label": "金3 紫0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot8": {
                             "attach": {
@@ -4982,7 +4974,7 @@
                 },
                 {
                     "name": "P2G0",
-                    "label": "紫 2 / 金 0",
+                    "label": "紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot8": {
                             "attach": {
@@ -4993,7 +4985,7 @@
                 },
                 {
                     "name": "P1G0",
-                    "label": "紫 1 / 金 0",
+                    "label": "紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot8": {
                             "attach": {
@@ -5004,7 +4996,7 @@
                 },
                 {
                     "name": "G1P1",
-                    "label": "金 1 / 紫 1",
+                    "label": "金1 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot8": {
                             "attach": {
@@ -5015,7 +5007,7 @@
                 },
                 {
                     "name": "G2P0",
-                    "label": "金 2 / 紫 0",
+                    "label": "金2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot8": {
                             "attach": {
@@ -5026,7 +5018,7 @@
                 },
                 {
                     "name": "G1P0",
-                    "label": "金 1 / 紫 0",
+                    "label": "金1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot8": {
                             "attach": {
@@ -5039,7 +5031,7 @@
         },
         "GiftSlot8AutoBuyGold": {
             "type": "switch",
-            "label": "优先级 8 金色不足自动购买",
+            "label": "买金礼",
             "default_case": "No",
             "cases": [
                 {
@@ -5066,7 +5058,7 @@
         },
         "GiftSlot8AutoBuyPurple": {
             "type": "switch",
-            "label": "优先级 8 紫色不足自动购买",
+            "label": "买紫礼",
             "default_case": "Yes",
             "cases": [
                 {
@@ -5093,13 +5085,12 @@
         },
         "GiftSlot9": {
             "type": "select",
-            "label": "优先级 9 角色",
-            "description": "第 9 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "label": "角色 9",
             "default_case": "None",
             "cases": [
                 {
                     "name": "None",
-                    "label": "不使用",
+                    "label": "无",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot9": {
                             "attach": {
@@ -5306,7 +5297,7 @@
                 },
                 {
                     "name": "CustomName",
-                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "label": "自定义角色",
                     "option": [
                         "GiftSlot9CustomName",
                         "GiftSlot9Mode"
@@ -5323,12 +5314,12 @@
         },
         "GiftSlot9CustomName": {
             "type": "input",
-            "label": "优先级 9 自定义角色名",
-            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "label": "角色名",
+            "description": "填「同谋」页角色全名。",
             "inputs": [
                 {
                     "name": "custom_name",
-                    "label": "角色名",
+                    "label": "名称",
                     "default": "",
                     "pipeline_type": "string"
                 }
@@ -5343,12 +5334,12 @@
         },
         "GiftSlot9Mode": {
             "type": "select",
-            "label": "优先级 9 送礼策略",
+            "label": "策略",
             "default_case": "Default",
             "cases": [
                 {
                     "name": "Default",
-                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "label": "默认",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot9": {
                             "attach": {
@@ -5359,7 +5350,7 @@
                 },
                 {
                     "name": "Custom",
-                    "label": "自定义该角色配比与补买",
+                    "label": "自定义",
                     "option": [
                         "GiftSlot9Ratio",
                         "GiftSlot9AutoBuyGold",
@@ -5377,12 +5368,12 @@
         },
         "GiftSlot9Ratio": {
             "type": "select",
-            "label": "优先级 9 金/紫配比（≤ 3）",
+            "label": "配比",
             "default_case": "P3G0",
             "cases": [
                 {
                     "name": "P3G0",
-                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "label": "紫3 金0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot9": {
                             "attach": {
@@ -5393,7 +5384,7 @@
                 },
                 {
                     "name": "G1P2",
-                    "label": "金 1 / 紫 2",
+                    "label": "金1 紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot9": {
                             "attach": {
@@ -5404,7 +5395,7 @@
                 },
                 {
                     "name": "G2P1",
-                    "label": "金 2 / 紫 1",
+                    "label": "金2 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot9": {
                             "attach": {
@@ -5415,7 +5406,7 @@
                 },
                 {
                     "name": "G3P0",
-                    "label": "金 3 / 紫 0",
+                    "label": "金3 紫0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot9": {
                             "attach": {
@@ -5426,7 +5417,7 @@
                 },
                 {
                     "name": "P2G0",
-                    "label": "紫 2 / 金 0",
+                    "label": "紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot9": {
                             "attach": {
@@ -5437,7 +5428,7 @@
                 },
                 {
                     "name": "P1G0",
-                    "label": "紫 1 / 金 0",
+                    "label": "紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot9": {
                             "attach": {
@@ -5448,7 +5439,7 @@
                 },
                 {
                     "name": "G1P1",
-                    "label": "金 1 / 紫 1",
+                    "label": "金1 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot9": {
                             "attach": {
@@ -5459,7 +5450,7 @@
                 },
                 {
                     "name": "G2P0",
-                    "label": "金 2 / 紫 0",
+                    "label": "金2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot9": {
                             "attach": {
@@ -5470,7 +5461,7 @@
                 },
                 {
                     "name": "G1P0",
-                    "label": "金 1 / 紫 0",
+                    "label": "金1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot9": {
                             "attach": {
@@ -5483,7 +5474,7 @@
         },
         "GiftSlot9AutoBuyGold": {
             "type": "switch",
-            "label": "优先级 9 金色不足自动购买",
+            "label": "买金礼",
             "default_case": "No",
             "cases": [
                 {
@@ -5510,7 +5501,7 @@
         },
         "GiftSlot9AutoBuyPurple": {
             "type": "switch",
-            "label": "优先级 9 紫色不足自动购买",
+            "label": "买紫礼",
             "default_case": "Yes",
             "cases": [
                 {
@@ -5537,13 +5528,12 @@
         },
         "GiftSlot10": {
             "type": "select",
-            "label": "优先级 10 角色",
-            "description": "第 10 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "label": "角色 10",
             "default_case": "None",
             "cases": [
                 {
                     "name": "None",
-                    "label": "不使用",
+                    "label": "无",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot10": {
                             "attach": {
@@ -5750,7 +5740,7 @@
                 },
                 {
                     "name": "CustomName",
-                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "label": "自定义角色",
                     "option": [
                         "GiftSlot10CustomName",
                         "GiftSlot10Mode"
@@ -5767,12 +5757,12 @@
         },
         "GiftSlot10CustomName": {
             "type": "input",
-            "label": "优先级 10 自定义角色名",
-            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "label": "角色名",
+            "description": "填「同谋」页角色全名。",
             "inputs": [
                 {
                     "name": "custom_name",
-                    "label": "角色名",
+                    "label": "名称",
                     "default": "",
                     "pipeline_type": "string"
                 }
@@ -5787,12 +5777,12 @@
         },
         "GiftSlot10Mode": {
             "type": "select",
-            "label": "优先级 10 送礼策略",
+            "label": "策略",
             "default_case": "Default",
             "cases": [
                 {
                     "name": "Default",
-                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "label": "默认",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot10": {
                             "attach": {
@@ -5803,7 +5793,7 @@
                 },
                 {
                     "name": "Custom",
-                    "label": "自定义该角色配比与补买",
+                    "label": "自定义",
                     "option": [
                         "GiftSlot10Ratio",
                         "GiftSlot10AutoBuyGold",
@@ -5821,12 +5811,12 @@
         },
         "GiftSlot10Ratio": {
             "type": "select",
-            "label": "优先级 10 金/紫配比（≤ 3）",
+            "label": "配比",
             "default_case": "P3G0",
             "cases": [
                 {
                     "name": "P3G0",
-                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "label": "紫3 金0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot10": {
                             "attach": {
@@ -5837,7 +5827,7 @@
                 },
                 {
                     "name": "G1P2",
-                    "label": "金 1 / 紫 2",
+                    "label": "金1 紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot10": {
                             "attach": {
@@ -5848,7 +5838,7 @@
                 },
                 {
                     "name": "G2P1",
-                    "label": "金 2 / 紫 1",
+                    "label": "金2 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot10": {
                             "attach": {
@@ -5859,7 +5849,7 @@
                 },
                 {
                     "name": "G3P0",
-                    "label": "金 3 / 紫 0",
+                    "label": "金3 紫0",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot10": {
                             "attach": {
@@ -5870,7 +5860,7 @@
                 },
                 {
                     "name": "P2G0",
-                    "label": "紫 2 / 金 0",
+                    "label": "紫2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot10": {
                             "attach": {
@@ -5881,7 +5871,7 @@
                 },
                 {
                     "name": "P1G0",
-                    "label": "紫 1 / 金 0",
+                    "label": "紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot10": {
                             "attach": {
@@ -5892,7 +5882,7 @@
                 },
                 {
                     "name": "G1P1",
-                    "label": "金 1 / 紫 1",
+                    "label": "金1 紫1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot10": {
                             "attach": {
@@ -5903,7 +5893,7 @@
                 },
                 {
                     "name": "G2P0",
-                    "label": "金 2 / 紫 0",
+                    "label": "金2",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot10": {
                             "attach": {
@@ -5914,7 +5904,7 @@
                 },
                 {
                     "name": "G1P0",
-                    "label": "金 1 / 紫 0",
+                    "label": "金1",
                     "pipeline_override": {
                         "SP_Gift_CfgSlot10": {
                             "attach": {
@@ -5927,7 +5917,7 @@
         },
         "GiftSlot10AutoBuyGold": {
             "type": "switch",
-            "label": "优先级 10 金色不足自动购买",
+            "label": "买金礼",
             "default_case": "No",
             "cases": [
                 {
@@ -5954,7 +5944,7 @@
         },
         "GiftSlot10AutoBuyPurple": {
             "type": "switch",
-            "label": "优先级 10 紫色不足自动购买",
+            "label": "买紫礼",
             "default_case": "Yes",
             "cases": [
                 {
