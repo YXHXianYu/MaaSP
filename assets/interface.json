@@ -123,7 +123,7 @@
         {
             "name": "ClaimEstate",
             "label": "🏛️ 城市地产",
-            "description": "进入「城市地产」，领取左上角普通收益（安全模式，绝不购买或升级地产）。",
+            "description": "进入「城市地产」，领取左上角普通收益并在协助完成时自动「一键协助」领奖续派（安全模式，绝不购买/升级/召回）。",
             "entry": "SP_ClaimEstate",
             "option": [
                 "EstateNormalIncome",
@@ -1180,9 +1180,9 @@
         },
         "EstateAssistDispatch": {
             "type": "switch",
-            "label": "地产协助派遣（待实机校准）",
-            "description": "OCR 优先版骨架，面向已解锁城市地产协助派遣功能的账号，默认关闭。",
-            "default_case": "No",
+            "label": "地产协助一键续派",
+            "description": "检测到右上角「协助完成」时自动打开协助报告并点击「一键协助」领奖续派；进行中或遇到消耗/召回提示自动跳过。",
+            "default_case": "Yes",
             "cases": [
                 {
                     "name": "Yes",
@@ -1358,7 +1358,7 @@
                     "enabled": true,
                     "option": {
                         "EstateNormalIncome": "Yes",
-                        "EstateAssistDispatch": "No",
+                        "EstateAssistDispatch": "Yes",
                         "EstateStagePlan": "No"
                     }
                 },
@@ -1411,7 +1411,7 @@
                     "enabled": true,
                     "option": {
                         "EstateNormalIncome": "Yes",
-                        "EstateAssistDispatch": "No",
+                        "EstateAssistDispatch": "Yes",
                         "EstateStagePlan": "No"
                     }
                 },
@@ -1487,7 +1487,7 @@
                     "enabled": true,
                     "option": {
                         "EstateNormalIncome": "Yes",
-                        "EstateAssistDispatch": "No",
+                        "EstateAssistDispatch": "Yes",
                         "EstateStagePlan": "No"
                     }
                 },
