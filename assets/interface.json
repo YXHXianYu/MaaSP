@@ -132,6 +132,28 @@
             ]
         },
         {
+            "name": "SendGifts",
+            "label": "🎁 自动送礼",
+            "description": "三阶段自动买礼物与送礼：① 扫描背包储备并解析角色喜好（内置缓存 + 新角色自动扫送礼指南）→ ② 银河商港统一补买缺口（带银币保留下限保护）→ ③ 自动传送事务所批量送满喜好礼物。支持 1~10 顺位优先级与单角色自定义配比。",
+            "entry": "SP_GiftDailySend",
+            "option": [
+                "GiftDefaultRatio",
+                "GiftDefaultAutoBuyGold",
+                "GiftDefaultAutoBuyPurple",
+                "GiftMinCoinReserve",
+                "GiftSlot1",
+                "GiftSlot2",
+                "GiftSlot3",
+                "GiftSlot4",
+                "GiftSlot5",
+                "GiftSlot6",
+                "GiftSlot7",
+                "GiftSlot8",
+                "GiftSlot9",
+                "GiftSlot10"
+            ]
+        },
+        {
             "name": "ClaimTodo",
             "label": "📋 城中漫游",
             "description": "按 F2 打开待办事项「城中漫游」，领取已完成活跃任务与 20/40/60/80/100 档位奖励。",
@@ -1301,6 +1323,4661 @@
                     }
                 }
             ]
+        },
+        "GiftDefaultRatio": {
+            "type": "select",
+            "label": "默认金/紫送礼配比（总计 ≤ 3）",
+            "description": "所有选择「跟随全局默认」的角色统一使用此配比（默认紫 3 / 金 0）。",
+            "default_case": "P3G0",
+            "cases": [
+                {
+                    "name": "P3G0",
+                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "default_ratio": "P3G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P2",
+                    "label": "金 1 / 紫 2",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "default_ratio": "G1P2"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P1",
+                    "label": "金 2 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "default_ratio": "G2P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G3P0",
+                    "label": "金 3 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "default_ratio": "G3P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P2G0",
+                    "label": "紫 2 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "default_ratio": "P2G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P1G0",
+                    "label": "紫 1 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "default_ratio": "P1G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P1",
+                    "label": "金 1 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "default_ratio": "G1P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P0",
+                    "label": "金 2 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "default_ratio": "G2P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P0",
+                    "label": "金 1 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "default_ratio": "G1P0"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftDefaultAutoBuyGold": {
+            "type": "switch",
+            "label": "金色礼物不足时自动购买（默认）",
+            "description": "开启后，当金色喜好礼物库存不足时前往「银河商港 → 礼物」自动补买（10,000 银币/个）。",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "default_auto_buy_gold": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "default_auto_buy_gold": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftDefaultAutoBuyPurple": {
+            "type": "switch",
+            "label": "紫色礼物不足时自动购买（默认）",
+            "description": "开启后，当紫色喜好礼物库存不足时前往「银河商港 → 礼物」自动补买（2,000 银币/个）。",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "default_auto_buy_purple": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "default_auto_buy_purple": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftMinCoinReserve": {
+            "type": "select",
+            "label": "银币最低保留余额",
+            "description": "银河商港自动采购安全线：余额低于此值时停止补买，防止掏空银币。",
+            "default_case": "Keep50k",
+            "cases": [
+                {
+                    "name": "Keep50k",
+                    "label": "保留 ≥ 50,000（推荐）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "min_coin_reserve": 50000
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Keep100k",
+                    "label": "保留 ≥ 100,000",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "min_coin_reserve": 100000
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Keep200k",
+                    "label": "保留 ≥ 200,000",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "min_coin_reserve": 200000
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "NoLimit",
+                    "label": "不设下限 (0)",
+                    "pipeline_override": {
+                        "SP_Gift_CfgGlobal": {
+                            "attach": {
+                                "min_coin_reserve": 0
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot1": {
+            "type": "select",
+            "label": "优先级 1 角色",
+            "description": "第 1 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "default_case": "None",
+            "cases": [
+                {
+                    "name": "None",
+                    "label": "不使用",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Afu",
+                    "label": "阿芙",
+                    "option": [
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "阿芙"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Feisi",
+                    "label": "菲斯",
+                    "option": [
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "菲斯"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Fasuo",
+                    "label": "法索",
+                    "option": [
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "法索"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Kaodilai",
+                    "label": "考狄莱",
+                    "option": [
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "考狄莱"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Bianqin",
+                    "label": "边沁",
+                    "option": [
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "边沁"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Eshili",
+                    "label": "厄什栗",
+                    "option": [
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "厄什栗"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Leikesi",
+                    "label": "雷可司",
+                    "option": [
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "雷可司"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Xinxia",
+                    "label": "馨西亚二世",
+                    "option": [
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "馨西亚二世"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gelin",
+                    "label": "格林",
+                    "option": [
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "格林"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Laolun",
+                    "label": "劳伦",
+                    "option": [
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "劳伦"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gedeng",
+                    "label": "咯噔队长",
+                    "option": [
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "咯噔队长"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Lanshe",
+                    "label": "蓝舌",
+                    "option": [
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "蓝舌"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Suoshan",
+                    "label": "梭闪",
+                    "option": [
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "梭闪"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Guke",
+                    "label": "古科",
+                    "option": [
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "古科"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CustomName",
+                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "option": [
+                        "GiftSlot1CustomName",
+                        "GiftSlot1Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "character": "__custom__"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot1CustomName": {
+            "type": "input",
+            "label": "优先级 1 自定义角色名",
+            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "inputs": [
+                {
+                    "name": "custom_name",
+                    "label": "角色名",
+                    "default": "",
+                    "pipeline_type": "string"
+                }
+            ],
+            "pipeline_override": {
+                "SP_Gift_CfgSlot1": {
+                    "attach": {
+                        "custom_name": "{custom_name}"
+                    }
+                }
+            }
+        },
+        "GiftSlot1Mode": {
+            "type": "select",
+            "label": "优先级 1 送礼策略",
+            "default_case": "Default",
+            "cases": [
+                {
+                    "name": "Default",
+                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "mode": "default"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Custom",
+                    "label": "自定义该角色配比与补买",
+                    "option": [
+                        "GiftSlot1Ratio",
+                        "GiftSlot1AutoBuyGold",
+                        "GiftSlot1AutoBuyPurple"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "mode": "custom"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot1Ratio": {
+            "type": "select",
+            "label": "优先级 1 金/紫配比（≤ 3）",
+            "default_case": "P3G0",
+            "cases": [
+                {
+                    "name": "P3G0",
+                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "ratio": "P3G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P2",
+                    "label": "金 1 / 紫 2",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "ratio": "G1P2"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P1",
+                    "label": "金 2 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "ratio": "G2P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G3P0",
+                    "label": "金 3 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "ratio": "G3P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P2G0",
+                    "label": "紫 2 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "ratio": "P2G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P1G0",
+                    "label": "紫 1 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "ratio": "P1G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P1",
+                    "label": "金 1 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "ratio": "G1P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P0",
+                    "label": "金 2 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "ratio": "G2P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P0",
+                    "label": "金 1 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "ratio": "G1P0"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot1AutoBuyGold": {
+            "type": "switch",
+            "label": "优先级 1 金色不足自动购买",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "auto_buy_gold": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "auto_buy_gold": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot1AutoBuyPurple": {
+            "type": "switch",
+            "label": "优先级 1 紫色不足自动购买",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "auto_buy_purple": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot1": {
+                            "attach": {
+                                "auto_buy_purple": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot2": {
+            "type": "select",
+            "label": "优先级 2 角色",
+            "description": "第 2 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "default_case": "None",
+            "cases": [
+                {
+                    "name": "None",
+                    "label": "不使用",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Afu",
+                    "label": "阿芙",
+                    "option": [
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "阿芙"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Feisi",
+                    "label": "菲斯",
+                    "option": [
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "菲斯"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Fasuo",
+                    "label": "法索",
+                    "option": [
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "法索"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Kaodilai",
+                    "label": "考狄莱",
+                    "option": [
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "考狄莱"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Bianqin",
+                    "label": "边沁",
+                    "option": [
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "边沁"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Eshili",
+                    "label": "厄什栗",
+                    "option": [
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "厄什栗"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Leikesi",
+                    "label": "雷可司",
+                    "option": [
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "雷可司"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Xinxia",
+                    "label": "馨西亚二世",
+                    "option": [
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "馨西亚二世"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gelin",
+                    "label": "格林",
+                    "option": [
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "格林"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Laolun",
+                    "label": "劳伦",
+                    "option": [
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "劳伦"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gedeng",
+                    "label": "咯噔队长",
+                    "option": [
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "咯噔队长"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Lanshe",
+                    "label": "蓝舌",
+                    "option": [
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "蓝舌"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Suoshan",
+                    "label": "梭闪",
+                    "option": [
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "梭闪"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Guke",
+                    "label": "古科",
+                    "option": [
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "古科"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CustomName",
+                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "option": [
+                        "GiftSlot2CustomName",
+                        "GiftSlot2Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "character": "__custom__"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot2CustomName": {
+            "type": "input",
+            "label": "优先级 2 自定义角色名",
+            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "inputs": [
+                {
+                    "name": "custom_name",
+                    "label": "角色名",
+                    "default": "",
+                    "pipeline_type": "string"
+                }
+            ],
+            "pipeline_override": {
+                "SP_Gift_CfgSlot2": {
+                    "attach": {
+                        "custom_name": "{custom_name}"
+                    }
+                }
+            }
+        },
+        "GiftSlot2Mode": {
+            "type": "select",
+            "label": "优先级 2 送礼策略",
+            "default_case": "Default",
+            "cases": [
+                {
+                    "name": "Default",
+                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "mode": "default"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Custom",
+                    "label": "自定义该角色配比与补买",
+                    "option": [
+                        "GiftSlot2Ratio",
+                        "GiftSlot2AutoBuyGold",
+                        "GiftSlot2AutoBuyPurple"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "mode": "custom"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot2Ratio": {
+            "type": "select",
+            "label": "优先级 2 金/紫配比（≤ 3）",
+            "default_case": "P3G0",
+            "cases": [
+                {
+                    "name": "P3G0",
+                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "ratio": "P3G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P2",
+                    "label": "金 1 / 紫 2",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "ratio": "G1P2"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P1",
+                    "label": "金 2 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "ratio": "G2P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G3P0",
+                    "label": "金 3 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "ratio": "G3P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P2G0",
+                    "label": "紫 2 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "ratio": "P2G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P1G0",
+                    "label": "紫 1 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "ratio": "P1G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P1",
+                    "label": "金 1 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "ratio": "G1P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P0",
+                    "label": "金 2 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "ratio": "G2P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P0",
+                    "label": "金 1 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "ratio": "G1P0"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot2AutoBuyGold": {
+            "type": "switch",
+            "label": "优先级 2 金色不足自动购买",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "auto_buy_gold": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "auto_buy_gold": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot2AutoBuyPurple": {
+            "type": "switch",
+            "label": "优先级 2 紫色不足自动购买",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "auto_buy_purple": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot2": {
+                            "attach": {
+                                "auto_buy_purple": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot3": {
+            "type": "select",
+            "label": "优先级 3 角色",
+            "description": "第 3 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "default_case": "None",
+            "cases": [
+                {
+                    "name": "None",
+                    "label": "不使用",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Afu",
+                    "label": "阿芙",
+                    "option": [
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "阿芙"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Feisi",
+                    "label": "菲斯",
+                    "option": [
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "菲斯"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Fasuo",
+                    "label": "法索",
+                    "option": [
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "法索"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Kaodilai",
+                    "label": "考狄莱",
+                    "option": [
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "考狄莱"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Bianqin",
+                    "label": "边沁",
+                    "option": [
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "边沁"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Eshili",
+                    "label": "厄什栗",
+                    "option": [
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "厄什栗"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Leikesi",
+                    "label": "雷可司",
+                    "option": [
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "雷可司"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Xinxia",
+                    "label": "馨西亚二世",
+                    "option": [
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "馨西亚二世"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gelin",
+                    "label": "格林",
+                    "option": [
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "格林"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Laolun",
+                    "label": "劳伦",
+                    "option": [
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "劳伦"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gedeng",
+                    "label": "咯噔队长",
+                    "option": [
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "咯噔队长"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Lanshe",
+                    "label": "蓝舌",
+                    "option": [
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "蓝舌"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Suoshan",
+                    "label": "梭闪",
+                    "option": [
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "梭闪"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Guke",
+                    "label": "古科",
+                    "option": [
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "古科"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CustomName",
+                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "option": [
+                        "GiftSlot3CustomName",
+                        "GiftSlot3Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "character": "__custom__"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot3CustomName": {
+            "type": "input",
+            "label": "优先级 3 自定义角色名",
+            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "inputs": [
+                {
+                    "name": "custom_name",
+                    "label": "角色名",
+                    "default": "",
+                    "pipeline_type": "string"
+                }
+            ],
+            "pipeline_override": {
+                "SP_Gift_CfgSlot3": {
+                    "attach": {
+                        "custom_name": "{custom_name}"
+                    }
+                }
+            }
+        },
+        "GiftSlot3Mode": {
+            "type": "select",
+            "label": "优先级 3 送礼策略",
+            "default_case": "Default",
+            "cases": [
+                {
+                    "name": "Default",
+                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "mode": "default"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Custom",
+                    "label": "自定义该角色配比与补买",
+                    "option": [
+                        "GiftSlot3Ratio",
+                        "GiftSlot3AutoBuyGold",
+                        "GiftSlot3AutoBuyPurple"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "mode": "custom"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot3Ratio": {
+            "type": "select",
+            "label": "优先级 3 金/紫配比（≤ 3）",
+            "default_case": "P3G0",
+            "cases": [
+                {
+                    "name": "P3G0",
+                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "ratio": "P3G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P2",
+                    "label": "金 1 / 紫 2",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "ratio": "G1P2"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P1",
+                    "label": "金 2 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "ratio": "G2P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G3P0",
+                    "label": "金 3 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "ratio": "G3P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P2G0",
+                    "label": "紫 2 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "ratio": "P2G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P1G0",
+                    "label": "紫 1 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "ratio": "P1G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P1",
+                    "label": "金 1 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "ratio": "G1P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P0",
+                    "label": "金 2 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "ratio": "G2P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P0",
+                    "label": "金 1 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "ratio": "G1P0"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot3AutoBuyGold": {
+            "type": "switch",
+            "label": "优先级 3 金色不足自动购买",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "auto_buy_gold": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "auto_buy_gold": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot3AutoBuyPurple": {
+            "type": "switch",
+            "label": "优先级 3 紫色不足自动购买",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "auto_buy_purple": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot3": {
+                            "attach": {
+                                "auto_buy_purple": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot4": {
+            "type": "select",
+            "label": "优先级 4 角色",
+            "description": "第 4 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "default_case": "None",
+            "cases": [
+                {
+                    "name": "None",
+                    "label": "不使用",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Afu",
+                    "label": "阿芙",
+                    "option": [
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "阿芙"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Feisi",
+                    "label": "菲斯",
+                    "option": [
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "菲斯"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Fasuo",
+                    "label": "法索",
+                    "option": [
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "法索"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Kaodilai",
+                    "label": "考狄莱",
+                    "option": [
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "考狄莱"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Bianqin",
+                    "label": "边沁",
+                    "option": [
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "边沁"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Eshili",
+                    "label": "厄什栗",
+                    "option": [
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "厄什栗"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Leikesi",
+                    "label": "雷可司",
+                    "option": [
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "雷可司"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Xinxia",
+                    "label": "馨西亚二世",
+                    "option": [
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "馨西亚二世"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gelin",
+                    "label": "格林",
+                    "option": [
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "格林"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Laolun",
+                    "label": "劳伦",
+                    "option": [
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "劳伦"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gedeng",
+                    "label": "咯噔队长",
+                    "option": [
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "咯噔队长"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Lanshe",
+                    "label": "蓝舌",
+                    "option": [
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "蓝舌"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Suoshan",
+                    "label": "梭闪",
+                    "option": [
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "梭闪"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Guke",
+                    "label": "古科",
+                    "option": [
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "古科"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CustomName",
+                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "option": [
+                        "GiftSlot4CustomName",
+                        "GiftSlot4Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "character": "__custom__"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot4CustomName": {
+            "type": "input",
+            "label": "优先级 4 自定义角色名",
+            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "inputs": [
+                {
+                    "name": "custom_name",
+                    "label": "角色名",
+                    "default": "",
+                    "pipeline_type": "string"
+                }
+            ],
+            "pipeline_override": {
+                "SP_Gift_CfgSlot4": {
+                    "attach": {
+                        "custom_name": "{custom_name}"
+                    }
+                }
+            }
+        },
+        "GiftSlot4Mode": {
+            "type": "select",
+            "label": "优先级 4 送礼策略",
+            "default_case": "Default",
+            "cases": [
+                {
+                    "name": "Default",
+                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "mode": "default"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Custom",
+                    "label": "自定义该角色配比与补买",
+                    "option": [
+                        "GiftSlot4Ratio",
+                        "GiftSlot4AutoBuyGold",
+                        "GiftSlot4AutoBuyPurple"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "mode": "custom"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot4Ratio": {
+            "type": "select",
+            "label": "优先级 4 金/紫配比（≤ 3）",
+            "default_case": "P3G0",
+            "cases": [
+                {
+                    "name": "P3G0",
+                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "ratio": "P3G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P2",
+                    "label": "金 1 / 紫 2",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "ratio": "G1P2"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P1",
+                    "label": "金 2 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "ratio": "G2P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G3P0",
+                    "label": "金 3 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "ratio": "G3P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P2G0",
+                    "label": "紫 2 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "ratio": "P2G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P1G0",
+                    "label": "紫 1 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "ratio": "P1G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P1",
+                    "label": "金 1 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "ratio": "G1P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P0",
+                    "label": "金 2 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "ratio": "G2P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P0",
+                    "label": "金 1 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "ratio": "G1P0"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot4AutoBuyGold": {
+            "type": "switch",
+            "label": "优先级 4 金色不足自动购买",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "auto_buy_gold": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "auto_buy_gold": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot4AutoBuyPurple": {
+            "type": "switch",
+            "label": "优先级 4 紫色不足自动购买",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "auto_buy_purple": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot4": {
+                            "attach": {
+                                "auto_buy_purple": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot5": {
+            "type": "select",
+            "label": "优先级 5 角色",
+            "description": "第 5 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "default_case": "None",
+            "cases": [
+                {
+                    "name": "None",
+                    "label": "不使用",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Afu",
+                    "label": "阿芙",
+                    "option": [
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "阿芙"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Feisi",
+                    "label": "菲斯",
+                    "option": [
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "菲斯"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Fasuo",
+                    "label": "法索",
+                    "option": [
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "法索"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Kaodilai",
+                    "label": "考狄莱",
+                    "option": [
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "考狄莱"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Bianqin",
+                    "label": "边沁",
+                    "option": [
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "边沁"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Eshili",
+                    "label": "厄什栗",
+                    "option": [
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "厄什栗"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Leikesi",
+                    "label": "雷可司",
+                    "option": [
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "雷可司"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Xinxia",
+                    "label": "馨西亚二世",
+                    "option": [
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "馨西亚二世"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gelin",
+                    "label": "格林",
+                    "option": [
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "格林"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Laolun",
+                    "label": "劳伦",
+                    "option": [
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "劳伦"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gedeng",
+                    "label": "咯噔队长",
+                    "option": [
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "咯噔队长"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Lanshe",
+                    "label": "蓝舌",
+                    "option": [
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "蓝舌"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Suoshan",
+                    "label": "梭闪",
+                    "option": [
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "梭闪"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Guke",
+                    "label": "古科",
+                    "option": [
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "古科"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CustomName",
+                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "option": [
+                        "GiftSlot5CustomName",
+                        "GiftSlot5Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "character": "__custom__"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot5CustomName": {
+            "type": "input",
+            "label": "优先级 5 自定义角色名",
+            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "inputs": [
+                {
+                    "name": "custom_name",
+                    "label": "角色名",
+                    "default": "",
+                    "pipeline_type": "string"
+                }
+            ],
+            "pipeline_override": {
+                "SP_Gift_CfgSlot5": {
+                    "attach": {
+                        "custom_name": "{custom_name}"
+                    }
+                }
+            }
+        },
+        "GiftSlot5Mode": {
+            "type": "select",
+            "label": "优先级 5 送礼策略",
+            "default_case": "Default",
+            "cases": [
+                {
+                    "name": "Default",
+                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "mode": "default"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Custom",
+                    "label": "自定义该角色配比与补买",
+                    "option": [
+                        "GiftSlot5Ratio",
+                        "GiftSlot5AutoBuyGold",
+                        "GiftSlot5AutoBuyPurple"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "mode": "custom"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot5Ratio": {
+            "type": "select",
+            "label": "优先级 5 金/紫配比（≤ 3）",
+            "default_case": "P3G0",
+            "cases": [
+                {
+                    "name": "P3G0",
+                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "ratio": "P3G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P2",
+                    "label": "金 1 / 紫 2",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "ratio": "G1P2"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P1",
+                    "label": "金 2 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "ratio": "G2P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G3P0",
+                    "label": "金 3 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "ratio": "G3P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P2G0",
+                    "label": "紫 2 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "ratio": "P2G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P1G0",
+                    "label": "紫 1 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "ratio": "P1G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P1",
+                    "label": "金 1 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "ratio": "G1P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P0",
+                    "label": "金 2 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "ratio": "G2P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P0",
+                    "label": "金 1 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "ratio": "G1P0"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot5AutoBuyGold": {
+            "type": "switch",
+            "label": "优先级 5 金色不足自动购买",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "auto_buy_gold": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "auto_buy_gold": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot5AutoBuyPurple": {
+            "type": "switch",
+            "label": "优先级 5 紫色不足自动购买",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "auto_buy_purple": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot5": {
+                            "attach": {
+                                "auto_buy_purple": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot6": {
+            "type": "select",
+            "label": "优先级 6 角色",
+            "description": "第 6 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "default_case": "None",
+            "cases": [
+                {
+                    "name": "None",
+                    "label": "不使用",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Afu",
+                    "label": "阿芙",
+                    "option": [
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "阿芙"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Feisi",
+                    "label": "菲斯",
+                    "option": [
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "菲斯"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Fasuo",
+                    "label": "法索",
+                    "option": [
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "法索"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Kaodilai",
+                    "label": "考狄莱",
+                    "option": [
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "考狄莱"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Bianqin",
+                    "label": "边沁",
+                    "option": [
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "边沁"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Eshili",
+                    "label": "厄什栗",
+                    "option": [
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "厄什栗"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Leikesi",
+                    "label": "雷可司",
+                    "option": [
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "雷可司"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Xinxia",
+                    "label": "馨西亚二世",
+                    "option": [
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "馨西亚二世"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gelin",
+                    "label": "格林",
+                    "option": [
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "格林"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Laolun",
+                    "label": "劳伦",
+                    "option": [
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "劳伦"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gedeng",
+                    "label": "咯噔队长",
+                    "option": [
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "咯噔队长"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Lanshe",
+                    "label": "蓝舌",
+                    "option": [
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "蓝舌"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Suoshan",
+                    "label": "梭闪",
+                    "option": [
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "梭闪"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Guke",
+                    "label": "古科",
+                    "option": [
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "古科"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CustomName",
+                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "option": [
+                        "GiftSlot6CustomName",
+                        "GiftSlot6Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "character": "__custom__"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot6CustomName": {
+            "type": "input",
+            "label": "优先级 6 自定义角色名",
+            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "inputs": [
+                {
+                    "name": "custom_name",
+                    "label": "角色名",
+                    "default": "",
+                    "pipeline_type": "string"
+                }
+            ],
+            "pipeline_override": {
+                "SP_Gift_CfgSlot6": {
+                    "attach": {
+                        "custom_name": "{custom_name}"
+                    }
+                }
+            }
+        },
+        "GiftSlot6Mode": {
+            "type": "select",
+            "label": "优先级 6 送礼策略",
+            "default_case": "Default",
+            "cases": [
+                {
+                    "name": "Default",
+                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "mode": "default"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Custom",
+                    "label": "自定义该角色配比与补买",
+                    "option": [
+                        "GiftSlot6Ratio",
+                        "GiftSlot6AutoBuyGold",
+                        "GiftSlot6AutoBuyPurple"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "mode": "custom"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot6Ratio": {
+            "type": "select",
+            "label": "优先级 6 金/紫配比（≤ 3）",
+            "default_case": "P3G0",
+            "cases": [
+                {
+                    "name": "P3G0",
+                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "ratio": "P3G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P2",
+                    "label": "金 1 / 紫 2",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "ratio": "G1P2"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P1",
+                    "label": "金 2 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "ratio": "G2P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G3P0",
+                    "label": "金 3 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "ratio": "G3P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P2G0",
+                    "label": "紫 2 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "ratio": "P2G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P1G0",
+                    "label": "紫 1 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "ratio": "P1G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P1",
+                    "label": "金 1 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "ratio": "G1P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P0",
+                    "label": "金 2 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "ratio": "G2P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P0",
+                    "label": "金 1 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "ratio": "G1P0"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot6AutoBuyGold": {
+            "type": "switch",
+            "label": "优先级 6 金色不足自动购买",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "auto_buy_gold": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "auto_buy_gold": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot6AutoBuyPurple": {
+            "type": "switch",
+            "label": "优先级 6 紫色不足自动购买",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "auto_buy_purple": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot6": {
+                            "attach": {
+                                "auto_buy_purple": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot7": {
+            "type": "select",
+            "label": "优先级 7 角色",
+            "description": "第 7 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "default_case": "None",
+            "cases": [
+                {
+                    "name": "None",
+                    "label": "不使用",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Afu",
+                    "label": "阿芙",
+                    "option": [
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "阿芙"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Feisi",
+                    "label": "菲斯",
+                    "option": [
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "菲斯"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Fasuo",
+                    "label": "法索",
+                    "option": [
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "法索"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Kaodilai",
+                    "label": "考狄莱",
+                    "option": [
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "考狄莱"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Bianqin",
+                    "label": "边沁",
+                    "option": [
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "边沁"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Eshili",
+                    "label": "厄什栗",
+                    "option": [
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "厄什栗"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Leikesi",
+                    "label": "雷可司",
+                    "option": [
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "雷可司"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Xinxia",
+                    "label": "馨西亚二世",
+                    "option": [
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "馨西亚二世"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gelin",
+                    "label": "格林",
+                    "option": [
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "格林"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Laolun",
+                    "label": "劳伦",
+                    "option": [
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "劳伦"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gedeng",
+                    "label": "咯噔队长",
+                    "option": [
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "咯噔队长"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Lanshe",
+                    "label": "蓝舌",
+                    "option": [
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "蓝舌"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Suoshan",
+                    "label": "梭闪",
+                    "option": [
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "梭闪"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Guke",
+                    "label": "古科",
+                    "option": [
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "古科"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CustomName",
+                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "option": [
+                        "GiftSlot7CustomName",
+                        "GiftSlot7Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "character": "__custom__"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot7CustomName": {
+            "type": "input",
+            "label": "优先级 7 自定义角色名",
+            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "inputs": [
+                {
+                    "name": "custom_name",
+                    "label": "角色名",
+                    "default": "",
+                    "pipeline_type": "string"
+                }
+            ],
+            "pipeline_override": {
+                "SP_Gift_CfgSlot7": {
+                    "attach": {
+                        "custom_name": "{custom_name}"
+                    }
+                }
+            }
+        },
+        "GiftSlot7Mode": {
+            "type": "select",
+            "label": "优先级 7 送礼策略",
+            "default_case": "Default",
+            "cases": [
+                {
+                    "name": "Default",
+                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "mode": "default"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Custom",
+                    "label": "自定义该角色配比与补买",
+                    "option": [
+                        "GiftSlot7Ratio",
+                        "GiftSlot7AutoBuyGold",
+                        "GiftSlot7AutoBuyPurple"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "mode": "custom"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot7Ratio": {
+            "type": "select",
+            "label": "优先级 7 金/紫配比（≤ 3）",
+            "default_case": "P3G0",
+            "cases": [
+                {
+                    "name": "P3G0",
+                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "ratio": "P3G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P2",
+                    "label": "金 1 / 紫 2",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "ratio": "G1P2"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P1",
+                    "label": "金 2 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "ratio": "G2P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G3P0",
+                    "label": "金 3 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "ratio": "G3P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P2G0",
+                    "label": "紫 2 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "ratio": "P2G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P1G0",
+                    "label": "紫 1 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "ratio": "P1G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P1",
+                    "label": "金 1 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "ratio": "G1P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P0",
+                    "label": "金 2 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "ratio": "G2P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P0",
+                    "label": "金 1 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "ratio": "G1P0"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot7AutoBuyGold": {
+            "type": "switch",
+            "label": "优先级 7 金色不足自动购买",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "auto_buy_gold": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "auto_buy_gold": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot7AutoBuyPurple": {
+            "type": "switch",
+            "label": "优先级 7 紫色不足自动购买",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "auto_buy_purple": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot7": {
+                            "attach": {
+                                "auto_buy_purple": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot8": {
+            "type": "select",
+            "label": "优先级 8 角色",
+            "description": "第 8 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "default_case": "None",
+            "cases": [
+                {
+                    "name": "None",
+                    "label": "不使用",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Afu",
+                    "label": "阿芙",
+                    "option": [
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "阿芙"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Feisi",
+                    "label": "菲斯",
+                    "option": [
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "菲斯"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Fasuo",
+                    "label": "法索",
+                    "option": [
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "法索"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Kaodilai",
+                    "label": "考狄莱",
+                    "option": [
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "考狄莱"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Bianqin",
+                    "label": "边沁",
+                    "option": [
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "边沁"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Eshili",
+                    "label": "厄什栗",
+                    "option": [
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "厄什栗"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Leikesi",
+                    "label": "雷可司",
+                    "option": [
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "雷可司"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Xinxia",
+                    "label": "馨西亚二世",
+                    "option": [
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "馨西亚二世"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gelin",
+                    "label": "格林",
+                    "option": [
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "格林"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Laolun",
+                    "label": "劳伦",
+                    "option": [
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "劳伦"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gedeng",
+                    "label": "咯噔队长",
+                    "option": [
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "咯噔队长"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Lanshe",
+                    "label": "蓝舌",
+                    "option": [
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "蓝舌"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Suoshan",
+                    "label": "梭闪",
+                    "option": [
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "梭闪"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Guke",
+                    "label": "古科",
+                    "option": [
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "古科"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CustomName",
+                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "option": [
+                        "GiftSlot8CustomName",
+                        "GiftSlot8Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "character": "__custom__"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot8CustomName": {
+            "type": "input",
+            "label": "优先级 8 自定义角色名",
+            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "inputs": [
+                {
+                    "name": "custom_name",
+                    "label": "角色名",
+                    "default": "",
+                    "pipeline_type": "string"
+                }
+            ],
+            "pipeline_override": {
+                "SP_Gift_CfgSlot8": {
+                    "attach": {
+                        "custom_name": "{custom_name}"
+                    }
+                }
+            }
+        },
+        "GiftSlot8Mode": {
+            "type": "select",
+            "label": "优先级 8 送礼策略",
+            "default_case": "Default",
+            "cases": [
+                {
+                    "name": "Default",
+                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "mode": "default"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Custom",
+                    "label": "自定义该角色配比与补买",
+                    "option": [
+                        "GiftSlot8Ratio",
+                        "GiftSlot8AutoBuyGold",
+                        "GiftSlot8AutoBuyPurple"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "mode": "custom"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot8Ratio": {
+            "type": "select",
+            "label": "优先级 8 金/紫配比（≤ 3）",
+            "default_case": "P3G0",
+            "cases": [
+                {
+                    "name": "P3G0",
+                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "ratio": "P3G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P2",
+                    "label": "金 1 / 紫 2",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "ratio": "G1P2"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P1",
+                    "label": "金 2 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "ratio": "G2P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G3P0",
+                    "label": "金 3 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "ratio": "G3P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P2G0",
+                    "label": "紫 2 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "ratio": "P2G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P1G0",
+                    "label": "紫 1 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "ratio": "P1G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P1",
+                    "label": "金 1 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "ratio": "G1P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P0",
+                    "label": "金 2 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "ratio": "G2P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P0",
+                    "label": "金 1 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "ratio": "G1P0"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot8AutoBuyGold": {
+            "type": "switch",
+            "label": "优先级 8 金色不足自动购买",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "auto_buy_gold": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "auto_buy_gold": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot8AutoBuyPurple": {
+            "type": "switch",
+            "label": "优先级 8 紫色不足自动购买",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "auto_buy_purple": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot8": {
+                            "attach": {
+                                "auto_buy_purple": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot9": {
+            "type": "select",
+            "label": "优先级 9 角色",
+            "description": "第 9 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "default_case": "None",
+            "cases": [
+                {
+                    "name": "None",
+                    "label": "不使用",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Afu",
+                    "label": "阿芙",
+                    "option": [
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "阿芙"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Feisi",
+                    "label": "菲斯",
+                    "option": [
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "菲斯"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Fasuo",
+                    "label": "法索",
+                    "option": [
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "法索"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Kaodilai",
+                    "label": "考狄莱",
+                    "option": [
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "考狄莱"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Bianqin",
+                    "label": "边沁",
+                    "option": [
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "边沁"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Eshili",
+                    "label": "厄什栗",
+                    "option": [
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "厄什栗"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Leikesi",
+                    "label": "雷可司",
+                    "option": [
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "雷可司"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Xinxia",
+                    "label": "馨西亚二世",
+                    "option": [
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "馨西亚二世"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gelin",
+                    "label": "格林",
+                    "option": [
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "格林"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Laolun",
+                    "label": "劳伦",
+                    "option": [
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "劳伦"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gedeng",
+                    "label": "咯噔队长",
+                    "option": [
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "咯噔队长"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Lanshe",
+                    "label": "蓝舌",
+                    "option": [
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "蓝舌"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Suoshan",
+                    "label": "梭闪",
+                    "option": [
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "梭闪"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Guke",
+                    "label": "古科",
+                    "option": [
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "古科"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CustomName",
+                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "option": [
+                        "GiftSlot9CustomName",
+                        "GiftSlot9Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "character": "__custom__"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot9CustomName": {
+            "type": "input",
+            "label": "优先级 9 自定义角色名",
+            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "inputs": [
+                {
+                    "name": "custom_name",
+                    "label": "角色名",
+                    "default": "",
+                    "pipeline_type": "string"
+                }
+            ],
+            "pipeline_override": {
+                "SP_Gift_CfgSlot9": {
+                    "attach": {
+                        "custom_name": "{custom_name}"
+                    }
+                }
+            }
+        },
+        "GiftSlot9Mode": {
+            "type": "select",
+            "label": "优先级 9 送礼策略",
+            "default_case": "Default",
+            "cases": [
+                {
+                    "name": "Default",
+                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "mode": "default"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Custom",
+                    "label": "自定义该角色配比与补买",
+                    "option": [
+                        "GiftSlot9Ratio",
+                        "GiftSlot9AutoBuyGold",
+                        "GiftSlot9AutoBuyPurple"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "mode": "custom"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot9Ratio": {
+            "type": "select",
+            "label": "优先级 9 金/紫配比（≤ 3）",
+            "default_case": "P3G0",
+            "cases": [
+                {
+                    "name": "P3G0",
+                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "ratio": "P3G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P2",
+                    "label": "金 1 / 紫 2",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "ratio": "G1P2"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P1",
+                    "label": "金 2 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "ratio": "G2P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G3P0",
+                    "label": "金 3 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "ratio": "G3P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P2G0",
+                    "label": "紫 2 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "ratio": "P2G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P1G0",
+                    "label": "紫 1 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "ratio": "P1G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P1",
+                    "label": "金 1 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "ratio": "G1P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P0",
+                    "label": "金 2 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "ratio": "G2P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P0",
+                    "label": "金 1 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "ratio": "G1P0"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot9AutoBuyGold": {
+            "type": "switch",
+            "label": "优先级 9 金色不足自动购买",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "auto_buy_gold": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "auto_buy_gold": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot9AutoBuyPurple": {
+            "type": "switch",
+            "label": "优先级 9 紫色不足自动购买",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "auto_buy_purple": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot9": {
+                            "attach": {
+                                "auto_buy_purple": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot10": {
+            "type": "select",
+            "label": "优先级 10 角色",
+            "description": "第 10 顺位送礼角色（从优先级 1 依次向下执行，总计最多消耗当日 12 次额度；选「不使用」则跳过）。",
+            "default_case": "None",
+            "cases": [
+                {
+                    "name": "None",
+                    "label": "不使用",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "none"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Afu",
+                    "label": "阿芙",
+                    "option": [
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "阿芙"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Feisi",
+                    "label": "菲斯",
+                    "option": [
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "菲斯"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Fasuo",
+                    "label": "法索",
+                    "option": [
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "法索"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Kaodilai",
+                    "label": "考狄莱",
+                    "option": [
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "考狄莱"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Bianqin",
+                    "label": "边沁",
+                    "option": [
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "边沁"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Eshili",
+                    "label": "厄什栗",
+                    "option": [
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "厄什栗"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Leikesi",
+                    "label": "雷可司",
+                    "option": [
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "雷可司"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Xinxia",
+                    "label": "馨西亚二世",
+                    "option": [
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "馨西亚二世"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gelin",
+                    "label": "格林",
+                    "option": [
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "格林"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Laolun",
+                    "label": "劳伦",
+                    "option": [
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "劳伦"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Gedeng",
+                    "label": "咯噔队长",
+                    "option": [
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "咯噔队长"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Lanshe",
+                    "label": "蓝舌",
+                    "option": [
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "蓝舌"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Suoshan",
+                    "label": "梭闪",
+                    "option": [
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "梭闪"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Guke",
+                    "label": "古科",
+                    "option": [
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "古科"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CustomName",
+                    "label": "其他/新角色（手动输入，自动扫描喜好）",
+                    "option": [
+                        "GiftSlot10CustomName",
+                        "GiftSlot10Mode"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "character": "__custom__"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot10CustomName": {
+            "type": "input",
+            "label": "优先级 10 自定义角色名",
+            "description": "输入游戏「同谋」页面左上角显示的角色全名（未在内置缓存中时会自动进入送礼指南扫描喜好礼物）。",
+            "inputs": [
+                {
+                    "name": "custom_name",
+                    "label": "角色名",
+                    "default": "",
+                    "pipeline_type": "string"
+                }
+            ],
+            "pipeline_override": {
+                "SP_Gift_CfgSlot10": {
+                    "attach": {
+                        "custom_name": "{custom_name}"
+                    }
+                }
+            }
+        },
+        "GiftSlot10Mode": {
+            "type": "select",
+            "label": "优先级 10 送礼策略",
+            "default_case": "Default",
+            "cases": [
+                {
+                    "name": "Default",
+                    "label": "跟随全局默认（紫 3 / 金 0，紫自动买）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "mode": "default"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Custom",
+                    "label": "自定义该角色配比与补买",
+                    "option": [
+                        "GiftSlot10Ratio",
+                        "GiftSlot10AutoBuyGold",
+                        "GiftSlot10AutoBuyPurple"
+                    ],
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "mode": "custom"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot10Ratio": {
+            "type": "select",
+            "label": "优先级 10 金/紫配比（≤ 3）",
+            "default_case": "P3G0",
+            "cases": [
+                {
+                    "name": "P3G0",
+                    "label": "紫 3 / 金 0（默认，推荐）",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "ratio": "P3G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P2",
+                    "label": "金 1 / 紫 2",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "ratio": "G1P2"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P1",
+                    "label": "金 2 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "ratio": "G2P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G3P0",
+                    "label": "金 3 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "ratio": "G3P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P2G0",
+                    "label": "紫 2 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "ratio": "P2G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "P1G0",
+                    "label": "紫 1 / 金 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "ratio": "P1G0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P1",
+                    "label": "金 1 / 紫 1",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "ratio": "G1P1"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G2P0",
+                    "label": "金 2 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "ratio": "G2P0"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "G1P0",
+                    "label": "金 1 / 紫 0",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "ratio": "G1P0"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot10AutoBuyGold": {
+            "type": "switch",
+            "label": "优先级 10 金色不足自动购买",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "auto_buy_gold": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "auto_buy_gold": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "GiftSlot10AutoBuyPurple": {
+            "type": "switch",
+            "label": "优先级 10 紫色不足自动购买",
+            "default_case": "Yes",
+            "cases": [
+                {
+                    "name": "Yes",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "auto_buy_purple": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "No",
+                    "pipeline_override": {
+                        "SP_Gift_CfgSlot10": {
+                            "attach": {
+                                "auto_buy_purple": false
+                            }
+                        }
+                    }
+                }
+            ]
         }
     },
     "preset": [
@@ -1361,6 +6038,10 @@
                         "EstateAssistDispatch": "Yes",
                         "EstateStagePlan": "No"
                     }
+                },
+                {
+                    "name": "SendGifts",
+                    "enabled": false
                 },
                 {
                     "name": "ClaimTodo",
@@ -1490,6 +6171,10 @@
                         "EstateAssistDispatch": "Yes",
                         "EstateStagePlan": "No"
                     }
+                },
+                {
+                    "name": "SendGifts",
+                    "enabled": false
                 },
                 {
                     "name": "ClaimTodo",
