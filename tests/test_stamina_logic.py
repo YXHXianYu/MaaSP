@@ -646,3 +646,94 @@ def test_open_training_category_does_not_mistake_cultivation_goal_page(monkeypat
     # Must explicitly click the left sidebar 「潜质探索」 button instead of returning on 「培养目标」!
     assert [200, 337, 64, 20] in sess.clicked_boxes
     assert sess.on_asc_tab is True
+
+
+def test_detect_reward_book_masked_bright_sky_and_no_false_obstacle_vault(monkeypatch) -> None:
+    import stamina.combat as combat_mod
+    from stamina.session import GameSession
+
+    class _DummyCtrl:
+        pass
+
+    class _DummyTasker:
+        controller = _DummyCtrl()
+        stopping = False
+
+    class _DummyCtx:
+        tasker = _DummyTasker()
+
+    sess = GameSession(_DummyCtx())  # type: ignore[arg-type]
+    assert sess.book_tpl is not None and sess._book_gray is not None and sess._book_mask is not None
+
+    # 1. Paste ONLY the foreground icon pixels onto a bright white-blue sky (like 辐射实验 balcony!)
+    sky = np.full((720, 1280, 3), (235, 225, 215), dtype=np.uint8)
+    # Empty bright sky must score well below acquisition threshold 0.62
+    empty_det = sess.detect_reward_book(sky)
+    assert empty_det is not None and empty_det[2] < 0.55
+
+    # Foreground-masked template detects the white icon cleanly even against bright sky!
+    crop = sess.book_tpl[3:19, 0:19]
+    fg = sess._book_mask > 0
+    patch = sky[150:166, 630:649]
+    patch[fg] = crop[fg]
+    hit = sess.detect_reward_book(sky)
+    assert hit is not None
+    assert abs(hit[0] - 639) <= 2 and abs(hit[1] - 158) <= 2 and hit[2] >= 0.85
+
+    # 2. Walking smoothly toward chest (by: 136 -> 124 -> 112 -> 100) must NOT falsely trigger W+Space vault!
+    monkeypatch.setattr(combat_mod, "focus_game_window", lambda: True)
+    monkeypatch.setattr(combat_mod, "center_cursor_in_game_window", lambda: True)
+    yaws: list[int] = []
+    monkeypatch.setattr(combat_mod, "turn_camera_yaw", lambda dx, **_kw: yaws.append(dx))
+
+    class _WalkSession:
+        stopping = False
+        book_tpl = object()
+
+        def __init__(self) -> None:
+            self.step = 0
+            self.jumps = 0
+            self.holds: list[int] = []
+
+        def sleep(self, _s: float) -> bool:
+            return True
+
+        def grab(self) -> np.ndarray:
+            # Slightly changing scene brightness each step so frame diff > 4.5
+            return np.full((720, 1280, 3), (30 + self.step * 15) % 240, dtype=np.uint8)
+
+        def detect_reward_book(self, _img):
+            # Step 0..3: steady straight approach; Step 4: single-frame dip (0.50); Step 5: reached prompt!
+            seq = [
+                (668, 136, 0.85),
+                (668, 124, 0.84),
+                (668, 112, 0.83),
+                (668, 100, 0.82),
+                (668, 95, 0.50),  # single-frame dip: must NOT blind-whip +2600!
+                (668, 90, 0.80),
+            ]
+            idx = min(self.step, len(seq) - 1)
+            self.step += 1
+            return seq[idx]
+
+        def ocr(self, _img=None, roi=None):
+            if self.step >= 6:
+                return [("领取奖励", [600, 340, 80, 24], 0.99), ("可消耗精力", [500, 300, 90, 20], 0.99)]
+            return []
+
+        def hold_key(self, vk: int, _sec: float) -> None:
+            self.holds.append(vk)
+
+        def jump_forward(self, _sec: float = 0.55) -> None:
+            self.jumps += 1
+
+        def press_key(self, _vk: int, post_delay: float = 0.0) -> None:
+            pass
+
+        def release_all_inputs(self) -> None:
+            pass
+
+    ws = _WalkSession()
+    assert combat_mod.track_and_open_reward_beacon(ws, max_steps=10) is True  # type: ignore[arg-type]
+    assert ws.jumps == 0
+    assert not any(abs(dx) >= 1500 for dx in yaws)

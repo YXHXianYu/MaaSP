@@ -448,11 +448,14 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
         logger.warning("reward_book_marker.png template missing, falling back to straight W approach.")
 
     stuck_turns = 0
+    miss_streak = 0
+    last_turn_sign = 1
     turn_streak = 0
     yaw_stall_streak = 0
     forward_stuck = 0
     unstuck_count = 0
     last_w_pos: tuple[int, int] | None = None
+    prev_w_img = None
     prev_err: int | None = None
     prev_turn_bx: int | None = None
     prev_turn_img = None
@@ -467,8 +470,10 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
             cx_screen = w // 2
 
             # Run fast template detection first so large-angle in-place turns skip heavy OCR.
+            # Hysteresis: 0.62 to acquire fresh, 0.56 to continue tracking an already-locked beacon.
             book = session.detect_reward_book(img)
-            if book is not None and book[2] >= 0.60:
+            detect_thresh = 0.56 if prev_err is not None else 0.62
+            if book is not None and book[2] >= detect_thresh:
                 bx, by, _ = book
                 err = bx - cx_screen
                 dx, should_walk, yaw_steps = compute_beacon_yaw_step(
@@ -476,6 +481,9 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
                 )
                 if not should_walk:
                     stuck_turns = 0
+                    miss_streak = 0
+                    if dx != 0:
+                        last_turn_sign = 1 if dx > 0 else -1
                     if prev_turn_bx is not None and abs(bx - prev_turn_bx) < 6:
                         yaw_stall_streak += 1
                     else:
@@ -543,6 +551,7 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
                     prev_err = err
                     session.sleep(0.12)
                     last_w_pos = None
+                    prev_w_img = None
                     forward_stuck = 0
                     continue
 
@@ -567,28 +576,55 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
                 continue
 
             bx, by, max_val = book
-            if max_val < 0.60:
+            if max_val < detect_thresh:
+                miss_streak += 1
+                if miss_streak == 1 and prev_err is not None:
+                    # Single-frame score dip: never violently whip camera! If nearly centered, step gently
+                    # forward (icon often rises off top edge right before 「F 领取奖励」 appears).
+                    if abs(prev_err) <= 180:
+                        logger.info(
+                            "Beacon step %d: 单帧丢失宝箱标 (val=%.2f, prev_err=%+d) -> 轻步前探 W 0.22s",
+                            step,
+                            max_val,
+                            prev_err,
+                        )
+                        session.hold_key(VK_W, 0.22)
+                    else:
+                        logger.info(
+                            "Beacon step %d: 单帧丢失宝箱标 (val=%.2f, prev_err=%+d) -> 暂停复采",
+                            step,
+                            max_val,
+                            prev_err,
+                        )
+                    session.sleep(0.12)
+                    continue
+
                 stuck_turns += 1
                 turn_streak = 0
                 yaw_stall_streak = 0
                 forward_stuck = 0
                 last_w_pos = None
+                prev_w_img = None
                 prev_err = None
                 prev_turn_bx = None
                 prev_turn_img = None
                 if stuck_turns % 4 == 0:
                     session.hold_key(VK_S, 0.35)
                     session.press_key(VK_SPACE, post_delay=0.15)
-                logger.info("Beacon step %d: 视野未发现宝箱标 (val=%.2f) -> 盲搜右转 +2600", step, max_val)
-                turn_camera_yaw(2600, steps=16, step_delay=0.015)
+                sweep_dx = last_turn_sign * 1800
+                logger.info("Beacon step %d: 视野未发现宝箱标 (val=%.2f) -> 盲搜扫角 %+d", step, max_val, sweep_dx)
+                turn_camera_yaw(sweep_dx, steps=12, step_delay=0.015)
                 session.sleep(0.12)
                 continue
 
             stuck_turns = 0
+            miss_streak = 0
             err = bx - cx_screen
             dx, _should_walk, yaw_steps = compute_beacon_yaw_step(
                 bx, w, prev_err=prev_err, beacon_y=by, screen_height=h
             )
+            if dx != 0:
+                last_turn_sign = 1 if dx > 0 else -1
             prev_err = err
             turn_streak = 0
             yaw_stall_streak = 0
@@ -596,16 +632,26 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
             prev_turn_img = None
 
             if last_w_pos is not None:
-                if abs(bx - last_w_pos[0]) < 24 and abs(by - last_w_pos[1]) < 18:
+                # Only count as obstacle-stuck when BOTH icon position barely moved (|Δx|<10, |Δy|<6)
+                # AND the 3D scene itself froze (mean frame diff < 4.5); normal straight walking moves
+                # `by` steadily by ~6..14px per 0.30s W step and must NEVER trigger obstacle vaulting!
+                w_img_diff = (
+                    float(cv2.absdiff(prev_w_img, img).mean())
+                    if prev_w_img is not None and prev_w_img.shape == img.shape
+                    else 0.0
+                )
+                if abs(bx - last_w_pos[0]) < 10 and abs(by - last_w_pos[1]) < 6 and w_img_diff < 4.5:
                     forward_stuck += 1
                 else:
                     forward_stuck = 0
             last_w_pos = (bx, by)
+            prev_w_img = img
 
             if forward_stuck >= 3:
                 unstuck_count += 1
                 forward_stuck = 0
                 last_w_pos = None
+                prev_w_img = None
                 prev_err = None
                 phase = unstuck_count % 3
                 if phase == 1:
