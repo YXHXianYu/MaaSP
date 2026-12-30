@@ -29,14 +29,16 @@ from stamina.session import (
 
 
 def test_catalog_integrity() -> None:
-    assert len(TRAINING_CATEGORIES) == 3
-    assert len(TRAINING_DUNGEONS) == 16
+    assert len(TRAINING_CATEGORIES) == 4
+    assert len(TRAINING_DUNGEONS) == 24
     for key, dungeon in TRAINING_DUNGEONS.items():
         assert dungeon.key == key
         assert dungeon.category in TRAINING_CATEGORIES
     for key in AUTO_PRIORITY_ORDER:
         assert key in TRAINING_DUNGEONS
         assert TRAINING_DUNGEONS[key].category == "daily_prep"
+    gear_keys = [k for k, d in TRAINING_DUNGEONS.items() if d.category == "gear_mat"]
+    assert len(gear_keys) == 8
 
 
 def test_parse_stamina_16_9_and_16_10() -> None:
@@ -81,6 +83,20 @@ def test_find_card_go_button_matches_correct_card() -> None:
     found_missing, box_missing = find_card_go_button(TRAINING_DUNGEONS["money"], items)
     assert found_missing is False
     assert box_missing is None
+
+    # Tall horizontal portrait cards in 行装整顿 (title y=205, 前往 y=547, including leftmost x=430)
+    gear_items = [
+        ("狼王的狩猎", [369, 205, 77, 18], 1.0),
+        ("前往", [430, 547, 34, 20], 1.0),
+        ("滚石的炮火", [936, 205, 77, 18], 1.0),
+        ("前往", [997, 547, 33, 20], 1.0),
+    ]
+    found_wolf, box_wolf = find_card_go_button(TRAINING_DUNGEONS["gear_wolf"], gear_items)
+    assert found_wolf is True and box_wolf == [430, 547, 34, 20]
+    found_boulder, box_boulder = find_card_go_button(TRAINING_DUNGEONS["gear_boulder"], gear_items)
+    assert found_boulder is True and box_boulder == [997, 547, 33, 20]
+    found_knight, box_knight = find_card_go_button(TRAINING_DUNGEONS["gear_knight"], gear_items)
+    assert found_knight is False and box_knight is None
 
 
 def test_build_ordered_dungeon_keys_and_direct_override() -> None:

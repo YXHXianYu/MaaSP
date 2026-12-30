@@ -15,6 +15,7 @@ from win32_utils import release_mouse_buttons
 
 from stamina.catalog import (
     FORBIDDEN_REFILL_KEYWORDS,
+    TRAINING_CATEGORIES,
     VK_ESC,
     VK_SPACE,
     VK_W,
@@ -75,16 +76,37 @@ def find_card_go_button(
     dungeon: TrainingDungeon,
     items: list[OcrItem],
 ) -> tuple[bool, list[int] | None]:
-    """Locate the dungeon card title and its matching 「前往」 button directly beneath it."""
+    """Locate the dungeon card title and its matching 「前往」 button beneath it (grid or tall-card strip)."""
+    cat = TRAINING_CATEGORIES.get(dungeon.category)
+    is_tall = cat is not None and cat.card_layout == "tall_horizontal"
+
+    min_title_x = 330 if is_tall else 350
+    max_title_y = 260 if is_tall else 560
     title_boxes = [
         b
         for t, b, _ in items
-        if re.search(dungeon.card_regex, t) and b[0] >= 350 and 180 <= b[1] <= 560
+        if re.search(dungeon.card_regex, t) and b[0] >= min_title_x and 170 <= b[1] <= max_title_y
     ]
     if not title_boxes:
         return False, None
 
     tx, ty = title_boxes[0][0], title_boxes[0][1]
+    if is_tall:
+        go_boxes = [
+            b
+            for t, b, _ in items
+            if t.strip() == "前往" and b[0] >= 360 and 500 <= b[1] <= 610
+        ]
+        candidates = [
+            gb
+            for gb in go_boxes
+            if (-15 <= (gb[0] - tx) <= 135) and (260 <= (gb[1] - ty) <= 400)
+        ]
+        if candidates:
+            candidates.sort(key=lambda gb: abs((gb[0] - tx) - 61) + abs((gb[1] - ty) - 342))
+            return True, candidates[0]
+        return True, None
+
     go_boxes = [
         b
         for t, b, _ in items

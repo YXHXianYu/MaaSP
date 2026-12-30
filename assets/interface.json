@@ -6,7 +6,7 @@
     "description": "基于 MaaFramework 开发的《白银之城》（Silver Palace）PC 端日常自动化助手。",
     "contact": "https://github.com/YXHXianYu/MaaSP/issues",
     "license": "MIT",
-    "welcome": "欢迎使用 **MaaSP**！\n\n- 请以 **管理员权限** 运行 **MaaSP.exe**（与游戏客户端权限一致）。\n- 勾选 **「🚀 启动游戏 (PC)」** 后，即使游戏尚未打开，点击「开始任务」也会先自动拉起游戏，再连接窗口执行日常。\n- **历练清体力** 支持「日常筹备」「手法积累」「潜质探索」共 16 个 30 精力副本，仅消耗自然精力，严禁购买体力或使用恢复药剂；精力不足 30 点或副本未解锁时自动安全跳过。\n- 游戏建议使用 **简体中文 16:9 分辨率**（推荐 `1920x1080` 或 `2048x1152`），已兼容常见 16:10 屏幕。",
+    "welcome": "欢迎使用 **MaaSP**！\n\n- 请以 **管理员权限** 运行 **MaaSP.exe**（与游戏客户端权限一致）。\n- 勾选 **「🚀 启动游戏 (PC)」** 后，即使游戏尚未打开，点击「开始任务」也会先自动拉起游戏，再连接窗口执行日常。\n- **历练清体力** 支持「日常筹备」「手法积累」「潜质探索」「行装整顿」共 24 个 30 精力副本，仅消耗自然精力，严禁购买体力或使用恢复药剂；精力不足 30 点或副本未解锁时自动安全跳过。\n- 游戏建议使用 **简体中文 16:9 分辨率**（推荐 `1920x1080` 或 `2048x1152`），已兼容常见 16:10 屏幕。",
     "github": "https://github.com/YXHXianYu/MaaSP",
     "version": "1.1.1-beta.1",
     "mirrorchyan_rid": "MaaSP",
@@ -82,7 +82,7 @@
         {
             "name": "ClaimStamina",
             "label": "⚔️ 历练清体力",
-            "description": "支持日常筹备、手法积累（技能材料）与潜质探索（突破材料），默认平均刷取全部已解锁本，也支持单本专刷或自定义多选平均刷取。仅消耗自然精力，不足 30 点安全跳过。",
+            "description": "进入 F2「历练」，支持日常筹备（经验/盎司/武器）、手法积累（6 种技能材料）、潜质探索（7 种突破材料）与行装整顿（8 种行装套装），自动选最高已解锁难度刷本领奖。只消耗自然精力，不足 30 点或未解锁自动安全跳过。",
             "entry": "SP_ClaimStamina",
             "option": [
                 "StaminaCategory",
@@ -366,7 +366,7 @@
         "StaminaCategory": {
             "type": "select",
             "label": "历练分类",
-            "description": "日常筹备=经验/盎司/武器；手法积累=技能材料；潜质探索=突破材料。",
+            "description": "日常筹备=经验/盎司/武器；手法积累=技能材料；潜质探索=突破材料；行装整顿=行装套装。",
             "default_case": "DailyPrep",
             "cases": [
                 {
@@ -407,6 +407,20 @@
                         "SP_Stamina_CfgCategory": {
                             "attach": {
                                 "category": "ascension_mat"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearMat",
+                    "label": "行装整顿",
+                    "option": [
+                        "StaminaGearTarget"
+                    ],
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCategory": {
+                            "attach": {
+                                "category": "gear_mat"
                             }
                         }
                     }
@@ -5963,6 +5977,246 @@
                         "SP_Gift_CfgSlot10": {
                             "attach": {
                                 "auto_buy_purple": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "StaminaGearTarget": {
+            "type": "select",
+            "label": "目标副本",
+            "description": "选择行装整顿刷取方式（全部平均 / 指定单本 / 自定义多本平均）。",
+            "default_case": "EvenAll",
+            "cases": [
+                {
+                    "name": "EvenAll",
+                    "label": "全部平均刷取",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "even_all",
+                                "mode": "even",
+                                "fallback_unlocked": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearWolf",
+                    "label": "狼王的狩猎",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "gear_wolf",
+                                "mode": "single",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearInspector",
+                    "label": "督察的管制",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "gear_inspector",
+                                "mode": "single",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearMob",
+                    "label": "乱党的骚动",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "gear_mob",
+                                "mode": "single",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearBoulder",
+                    "label": "滚石的炮火",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "gear_boulder",
+                                "mode": "single",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearForeign",
+                    "label": "异国的挑战",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "gear_foreign",
+                                "mode": "single",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearKnight",
+                    "label": "骑士的决斗",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "gear_knight",
+                                "mode": "single",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearLantern",
+                    "label": "飞驰的灯影",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "gear_lantern",
+                                "mode": "single",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearFugitive",
+                    "label": "逃犯的计谋",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "gear_fugitive",
+                                "mode": "single",
+                                "fallback_unlocked": false
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "CustomEven",
+                    "label": "自定义平均刷取",
+                    "option": [
+                        "StaminaGearCustomTargets"
+                    ],
+                    "pipeline_override": {
+                        "SP_Stamina_CfgTarget": {
+                            "attach": {
+                                "target": "even_custom",
+                                "mode": "even",
+                                "fallback_unlocked": true
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "StaminaGearCustomTargets": {
+            "type": "checkbox",
+            "label": "自定义副本",
+            "description": "勾选要平均刷取的行装副本（未解锁自动跳过并将配额重分配给其它已选副本）。",
+            "default_case": [
+                "GearWolf",
+                "GearInspector"
+            ],
+            "cases": [
+                {
+                    "name": "GearWolf",
+                    "label": "狼王的狩猎",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "gear_wolf": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearInspector",
+                    "label": "督察的管制",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "gear_inspector": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearMob",
+                    "label": "乱党的骚动",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "gear_mob": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearBoulder",
+                    "label": "滚石的炮火",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "gear_boulder": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearForeign",
+                    "label": "异国的挑战",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "gear_foreign": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearKnight",
+                    "label": "骑士的决斗",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "gear_knight": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearLantern",
+                    "label": "飞驰的灯影",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "gear_lantern": true
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "GearFugitive",
+                    "label": "逃犯的计谋",
+                    "pipeline_override": {
+                        "SP_Stamina_CfgCustomTargets": {
+                            "attach": {
+                                "gear_fugitive": true
                             }
                         }
                     }

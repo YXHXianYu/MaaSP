@@ -13,9 +13,18 @@ from win32_utils import (
     MOUSEEVENTF_MIDDLEUP,
     MOUSEEVENTF_RIGHTDOWN,
     MOUSEEVENTF_RIGHTUP,
+    SCAN_1,
+    SCAN_2,
+    SCAN_3,
+    SCAN_4,
     SCAN_E,
     SCAN_LSHIFT,
     SCAN_Q,
+    SCAN_W,
+    VK_1,
+    VK_2,
+    VK_3,
+    VK_4,
     VK_LSHIFT,
     center_cursor_in_game_window,
     focus_game_window,
@@ -121,10 +130,18 @@ def _execute_dodge(now: float) -> float:
     return now + 0.28
 
 
+_PARTY_SLOT_KEYS = (
+    (VK_1, SCAN_1),
+    (VK_2, SCAN_2),
+    (VK_3, SCAN_3),
+    (VK_4, SCAN_4),
+)
+
+
 def run_combat_until_finished(
     session: GameSession,
     auto_combat: bool = True,
-    max_sec: float = 150.0,
+    max_sec: float = 200.0,
     *,
     auto_parry: bool = True,
     auto_dodge: bool = True,
@@ -134,6 +151,7 @@ def run_combat_until_finished(
     center_cursor_in_game_window()
     t0 = time.monotonic()
     saw_combat = False
+    locked_on = False
     last_progress_log = ""
     last_log_t = 0.0
     last_ocr_t = -10.0
@@ -142,7 +160,9 @@ def run_combat_until_finished(
     last_attack_t = 0.0
     last_e_t = 0.0
     last_q_t = 0.0
-    last_lock_t = -10.0
+    last_step_w_t = t0
+    last_swap_t = t0
+    swap_idx = 0
     pause_attack_until = 0.0
     flash_state = FlashReactionState()
     hp_monitor = CombatHpMonitor(start_t=t0, sample_interval_sec=0.5)
@@ -294,12 +314,11 @@ def run_combat_until_finished(
                             last_progress_log = cur_prog
                             last_log_t = now
                 elif slot == 1:
-                    # Center banner ('历练完成' / '历练成功' / '挑战成功') + safety refill modal check
+                    # Center banner ('历练完成' / '历练成功' / '挑战成功' / '战斗失败') + safety refill modal check
                     cx0 = max(0, w_img // 2 - 260)
                     items = session.ocr(img, roi=[cx0, 140, min(520, w_img - cx0), 260])
                     if session.dismiss_safe_if_refill(items):
                         return False
-                    texts = [t for t, _, _ in items]
                     if any(("历练完成" in t or "历练成功" in t or "挑战成功" in t) for t, _, _ in items):
                         hp_summary = hp_monitor.summary()
                         combat_debug_logger.info(
@@ -318,6 +337,31 @@ def run_combat_until_finished(
                         )
                         session.sleep(1.0)
                         return True
+                    if any(("战斗失败" in t or "挑战失败" in t) for t, _, _ in items):
+                        hp_summary = hp_monitor.summary()
+                        combat_debug_logger.info(
+                            "=== Combat end (defeat, %.1fs, parry=%d, dodge=%d, %s) ===",
+                            now - t0,
+                            parry_count,
+                            dodge_count,
+                            hp_summary,
+                        )
+                        logger.warning(
+                            "Combat defeat detected in %.1fs! Clicking 「复苏」... (parry=%d, dodge=%d, %s)",
+                            now - t0,
+                            parry_count,
+                            dodge_count,
+                            hp_summary,
+                        )
+                        rev_x0 = max(0, w_img // 2 - 180)
+                        rev_items = session.ocr(img, roi=[rev_x0, max(0, h_img - 105), min(360, w_img - rev_x0), 90])
+                        rev_box = next((b for t, b, _ in rev_items if "复苏" in t), None)
+                        if rev_box is not None:
+                            session.click_box(rev_box)
+                        else:
+                            session.click(w_img // 2, int(h_img * 0.915))
+                        session.sleep(2.5)
+                        return False
                 else:
                     # Bottom-right Main World HUD ('功能轮盘') — 16:10 safe (w=0)
                     rx0 = max(0, w_img - 260)
@@ -354,18 +398,31 @@ def run_combat_until_finished(
 
             # 3. Non-blocking offensive actions interleaved between high-FPS visual checks
             if not flash_state.has_pending_dodge:
-                if now - last_lock_t >= 2.5:
-                    mouse_click_flag(MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, 0.025)
-                    last_lock_t = now
+                # Middle-click toggles lock-on; click ONCE after combat begins (do not toggle off every 2.5s!)
+                if not locked_on and (saw_combat or (now - t0 >= 1.5)):
+                    mouse_click_flag(MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, 0.03)
+                    locked_on = True
 
                 if now >= pause_attack_until:
-                    if now - last_e_t >= 3.5:
-                        send_key_tap(VK_E, SCAN_E, 0.03)
-                        last_e_t = now
-                    elif now - last_q_t >= 6.2:
-                        send_key_tap(VK_Q, SCAN_Q, 0.03)
+                    if now - last_swap_t >= 8.5:
+                        swap_idx = (swap_idx + 1) % len(_PARTY_SLOT_KEYS)
+                        vk_slot, scan_slot = _PARTY_SLOT_KEYS[swap_idx]
+                        send_key_tap(vk_slot, scan_slot, 0.035)
+                        last_swap_t = now
+                        # Immediately allow incoming teammate to fire Ultimate (Q) and Skill (E)
+                        last_q_t = 0.0
+                        last_e_t = 0.0
+                    elif now - last_q_t >= 4.0:
+                        send_key_tap(VK_Q, SCAN_Q, 0.035)
                         last_q_t = now
-                    elif now - last_attack_t >= 0.13:
+                    elif now - last_e_t >= 2.4:
+                        send_key_tap(VK_E, SCAN_E, 0.035)
+                        last_e_t = now
+                    elif now - last_step_w_t >= 3.0:
+                        # Brief forward gap-close so melee characters stay in attack range after dodges/leaps
+                        send_key_tap(VK_W, SCAN_W, 0.16)
+                        last_step_w_t = now
+                    elif now - last_attack_t >= 0.12:
                         mouse_click_flag(MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, 0.04)
                         last_attack_t = now
 
