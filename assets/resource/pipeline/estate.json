@@ -1,10 +1,10 @@
 {
     "SP_ClaimEstate": {
-        "desc": "进入城市地产，领取普通收益（可选开启协助派遣/阶段计划骨架，默认关闭待实机校准）",
+        "desc": "进入城市地产，领取左上角普通收益并在协助完成时自动一键协助续派（安全模式，绝不购买/升级/召回）",
         "recognition": "DirectHit",
         "action": "DoNothing",
         "focus": {
-            "Node.Action.Starting": "开始检查「城市地产」收益"
+            "Node.Action.Starting": "开始检查「城市地产」收益与协助"
         },
         "next": [
             "SP_ClaimEstate_Loop"
@@ -74,38 +74,81 @@
         ]
     },
     "SP_Estate_AssistDispatch_Entry": {
-        "desc": "【待实机校准】城市地产协助一键派遣骨架（默认关闭）",
-        "enabled": false,
+        "desc": "仅在右上角出现「协助完成」提示时点击协助图标（进行中 2/2 自动安全跳过，绝不触碰召回）",
+        "enabled": true,
         "recognition": "OCR",
-        "roi": [1020, 80, 0, 90],
-        "expected": "\\d+/\\d+",
+        "roi": [820, 80, 0, 70],
+        "expected": "协助完成",
         "action": "Click",
-        "post_delay": 1800,
+        "target_offset": [110, 0, 0, 0],
+        "post_delay": 2000,
         "focus": {
-            "Node.Action.Succeeded": "打开城市地产协助派遣"
+            "Node.Action.Succeeded": "检测到城市地产协助完成，打开「协助报告」"
         },
         "next": [
-            "[JumpBack]SP_Estate_Assist_OneClick",
-            "[JumpBack]SP_Overlay_Dismiss",
+            "SP_Estate_Assist_SafetyAbort",
+            "SP_Estate_Assist_OneClick",
+            "SP_Estate_Assist_CloseReport",
+            "SP_Estate_Assist_Back"
+        ]
+    },
+    "SP_Estate_Assist_SafetyAbort": {
+        "desc": "安全红线：若报告或弹窗出现消耗/付费/加速/召回词，直接关闭不执行一键协助",
+        "recognition": "OCR",
+        "roi": [200, 120, 0, 580],
+        "expected": "购买|支付|花费|加速|扣除|消耗|补充|兑换|付费|解锁|召回|刷新|提前结束",
+        "action": "DoNothing",
+        "focus": {
+            "Node.Action.Succeeded": "检测到非免费或召回提示，已安全跳过地产协助"
+        },
+        "next": [
+            "SP_Estate_Assist_CloseReport",
             "SP_Estate_Assist_Back"
         ]
     },
     "SP_Estate_Assist_OneClick": {
+        "desc": "点击「协助报告」右下角金色「一键协助」领奖并自动续派（点击后直接返回城市地产并播报协助开始）",
         "recognition": "OCR",
-        "roi": [720, 560, 0, 140],
-        "expected": "一键协助|一键领取|再次协助",
+        "roi": [600, 580, 0, 120],
+        "expected": "一键协助",
         "action": "Click",
-        "post_delay": 1500,
-        "max_hit": 2,
+        "post_delay": 2800,
+        "max_hit": 1,
         "focus": {
-            "Node.Action.Succeeded": "已点击地产协助一键操作"
+            "Node.Action.Succeeded": "已点击「一键协助」，领取协助奖励并自动续派"
         },
         "next": [
             "[JumpBack]SP_Overlay_Dismiss",
-            "SP_NoOp"
+            "SP_Estate_Assist_BackToCity",
+            "SP_Estate_Assist_CloseReport",
+            "SP_Estate_Assist_Back"
+        ]
+    },
+    "SP_Estate_Assist_BackToCity": {
+        "desc": "确认已回到「城市地产」主页（无需多按 Esc）",
+        "recognition": "OCR",
+        "roi": [45, 18, 160, 55],
+        "expected": "城市地产",
+        "action": "DoNothing",
+        "next": [
+            "SP_Estate_StagePlan_Entry",
+            "SP_Estate_Exit"
+        ]
+    },
+    "SP_Estate_Assist_CloseReport": {
+        "desc": "兜底：点击「协助报告」左下角「关闭」按钮返回城市地产",
+        "recognition": "OCR",
+        "roi": [320, 600, 260, 90],
+        "expected": "关闭",
+        "action": "Click",
+        "post_delay": 1400,
+        "next": [
+            "SP_Estate_StagePlan_Entry",
+            "SP_Estate_Exit"
         ]
     },
     "SP_Estate_Assist_Back": {
+        "desc": "最终兜底：按 Esc 返回城市地产主页",
         "recognition": "DirectHit",
         "action": "ClickKey",
         "key": 27,

@@ -5,16 +5,17 @@
 ## 目录与文件地图
 
 - `interface.json`：MXU 前端界面、控制器（`Win32-Front` / `Win32-Background`）、任务选项、预设、PreTask、AgentServer 与 Mirror酱（`mirrorchyan_rid: "MaaSP"`）总入口。
-- `resource/pipeline/`（8 个模块，共 100 节点）：
+- `resource/pipeline/`（9 个模块，共 115 节点）：
   - `common.json`：大世界状态检测、弹窗清理、ESC/通用返回主界面（`SP_EnsureMainWorld`）。
   - `mail.json`：邮箱一键领取（`SP_ClaimMail`）。
   - `events.json`：活动签到（`SP_ClaimEvents`，「十四日推演」与「开幕签到」）。
-  - `estate.json`：城市地产普通收益（`SP_ClaimEstate`）及默认关闭的协助派遣/阶段计划骨架。
+  - `estate.json`：城市地产普通收益与协助一键续派（`SP_ClaimEstate`）及默认关闭的阶段计划骨架。
+  - `gift.json`：自动买礼物与事务所送礼入口与 1~10 顺位 `attach` 配置节点（桥接 `agent/sp_gift.py`）。
   - `todo.json`：`F2 → 城中漫游` 活跃任务与档位领奖（`SP_ClaimTodo`）。
   - `pass.json`：侦探行令纪事经验与行录免费档（`SP_ClaimPass`）。
   - `stamina.json`：历练清体力入口与 `attach` 选项配置节点（桥接 `agent/sp_stamina.py`）。
   - `coffee.json`：空闲行程（咖啡工坊防溢出）入口与 `attach` 选项配置节点（桥接 `agent/sp_coffee.py`）。
-- `resource/image/`：局部模板图（`stamina/` 锁标与白色奖励信标、`coffee/` 日常锁标与 Step 3/4 图标/箭头）。
+- `resource/image/`：局部模板图（`stamina/` 锁标与白色奖励信标、`coffee/` 日常锁标与 Step 3/4 图标/箭头、`gift/` 18 种礼物洁净室暗底图标模板）。
 - `resource/model/ocr/`：本地 `ppocr_v6-small` 模型目录（已 gitignore，绝不提交）。
 
 ## 必守规则与踩坑备忘

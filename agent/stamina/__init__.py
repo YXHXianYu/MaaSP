@@ -1,4 +1,4 @@
-"""MaaSP stamina clearing package (3 categories, 16 30-stamina Training dungeons)."""
+"""MaaSP stamina clearing package (4 categories, 24 30-stamina Training dungeons)."""
 
 from stamina.catalog import (
     AUTO_PRIORITY_ORDER,

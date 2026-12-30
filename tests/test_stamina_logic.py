@@ -29,14 +29,16 @@ from stamina.session import (
 
 
 def test_catalog_integrity() -> None:
-    assert len(TRAINING_CATEGORIES) == 3
-    assert len(TRAINING_DUNGEONS) == 16
+    assert len(TRAINING_CATEGORIES) == 4
+    assert len(TRAINING_DUNGEONS) == 24
     for key, dungeon in TRAINING_DUNGEONS.items():
         assert dungeon.key == key
         assert dungeon.category in TRAINING_CATEGORIES
     for key in AUTO_PRIORITY_ORDER:
         assert key in TRAINING_DUNGEONS
         assert TRAINING_DUNGEONS[key].category == "daily_prep"
+    gear_keys = [k for k, d in TRAINING_DUNGEONS.items() if d.category == "gear_mat"]
+    assert len(gear_keys) == 8
 
 
 def test_parse_stamina_16_9_and_16_10() -> None:
@@ -81,6 +83,20 @@ def test_find_card_go_button_matches_correct_card() -> None:
     found_missing, box_missing = find_card_go_button(TRAINING_DUNGEONS["money"], items)
     assert found_missing is False
     assert box_missing is None
+
+    # Tall horizontal portrait cards in 行装整顿 (title y=205, 前往 y=547, including leftmost x=430)
+    gear_items = [
+        ("狼王的狩猎", [369, 205, 77, 18], 1.0),
+        ("前往", [430, 547, 34, 20], 1.0),
+        ("滚石的炮火", [936, 205, 77, 18], 1.0),
+        ("前往", [997, 547, 33, 20], 1.0),
+    ]
+    found_wolf, box_wolf = find_card_go_button(TRAINING_DUNGEONS["gear_wolf"], gear_items)
+    assert found_wolf is True and box_wolf == [430, 547, 34, 20]
+    found_boulder, box_boulder = find_card_go_button(TRAINING_DUNGEONS["gear_boulder"], gear_items)
+    assert found_boulder is True and box_boulder == [997, 547, 33, 20]
+    found_knight, box_knight = find_card_go_button(TRAINING_DUNGEONS["gear_knight"], gear_items)
+    assert found_knight is False and box_knight is None
 
 
 def test_build_ordered_dungeon_keys_and_direct_override() -> None:
@@ -575,3 +591,149 @@ def test_backend_file_logger_writes_file_only_without_stdout(tmp_path, capsys) -
     assert captured.err == ""
     text = (tmp_path / "combat-test.log").read_text(encoding="utf-8")
     assert "[HP] 1.0s 96% (-4%)" in text
+
+
+def test_open_training_category_does_not_mistake_cultivation_goal_page(monkeypatch) -> None:
+    import stamina.navigation as nav_mod
+
+    monkeypatch.setattr(nav_mod, "focus_game_window", lambda: True)
+
+    class _FakeSession:
+        stopping = False
+
+        def __init__(self) -> None:
+            self.clicked_boxes: list[list[int]] = []
+            self.on_asc_tab = False
+
+        def ensure_main_world(self) -> bool:
+            return True
+
+        def press_key(self, _vk: int, post_delay: float = 0.0) -> None:
+            pass
+
+        def click_box(self, box: list[int], post_delay: float = 0.0) -> None:
+            self.clicked_boxes.append(box)
+            if box == [200, 337, 64, 20]:
+                self.on_asc_tab = True
+
+        def click(self, _x: int, _y: int, post_delay: float = 0.0) -> None:
+            pass
+
+        def parse_stamina(self, _items) -> tuple[int, int]:
+            return (158, 240)
+
+        def ocr(self, _img=None, roi=None):
+            if not self.on_asc_tab:
+                # Default 「培养目标」 page lists 「重力实验」 & 「实战锻炼」 on the right pane!
+                return [
+                    ("待办事项", [70, 25, 51, 14], 0.99),
+                    ("历练", [70, 41, 36, 21], 0.99),
+                    ("潜质探索", [200, 337, 64, 20], 0.99),
+                    ("培养还需获取资源", [365, 199, 133, 22], 0.99),
+                    ("重力实验", [400, 383, 74, 23], 0.99),
+                    ("更换培养目标", [932, 543, 100, 23], 0.99),
+                ]
+            return [
+                ("待办事项", [70, 25, 51, 14], 0.99),
+                ("历练", [70, 41, 36, 21], 0.99),
+                ("潜质探索", [200, 337, 64, 20], 0.99),
+                ("燃烧实验", [380, 200, 74, 23], 0.99),
+            ]
+
+    sess = _FakeSession()
+    st = nav_mod.open_training_category(sess, "ascension_mat")  # type: ignore[arg-type]
+    assert st == (158, 240)
+    # Must explicitly click the left sidebar 「潜质探索」 button instead of returning on 「培养目标」!
+    assert [200, 337, 64, 20] in sess.clicked_boxes
+    assert sess.on_asc_tab is True
+
+
+def test_detect_reward_book_masked_bright_sky_and_no_false_obstacle_vault(monkeypatch) -> None:
+    import stamina.combat as combat_mod
+    from stamina.session import GameSession
+
+    class _DummyCtrl:
+        pass
+
+    class _DummyTasker:
+        controller = _DummyCtrl()
+        stopping = False
+
+    class _DummyCtx:
+        tasker = _DummyTasker()
+
+    sess = GameSession(_DummyCtx())  # type: ignore[arg-type]
+    assert sess.book_tpl is not None and sess._book_gray is not None and sess._book_mask is not None
+
+    # 1. Paste ONLY the foreground icon pixels onto a bright white-blue sky (like 辐射实验 balcony!)
+    sky = np.full((720, 1280, 3), (235, 225, 215), dtype=np.uint8)
+    # Empty bright sky must score well below acquisition threshold 0.62
+    empty_det = sess.detect_reward_book(sky)
+    assert empty_det is not None and empty_det[2] < 0.55
+
+    # Foreground-masked template detects the white icon cleanly even against bright sky!
+    crop = sess.book_tpl[3:19, 0:19]
+    fg = sess._book_mask > 0
+    patch = sky[150:166, 630:649]
+    patch[fg] = crop[fg]
+    hit = sess.detect_reward_book(sky)
+    assert hit is not None
+    assert abs(hit[0] - 639) <= 2 and abs(hit[1] - 158) <= 2 and hit[2] >= 0.85
+
+    # 2. Walking smoothly toward chest (by: 136 -> 124 -> 112 -> 100) must NOT falsely trigger W+Space vault!
+    monkeypatch.setattr(combat_mod, "focus_game_window", lambda: True)
+    monkeypatch.setattr(combat_mod, "center_cursor_in_game_window", lambda: True)
+    yaws: list[int] = []
+    monkeypatch.setattr(combat_mod, "turn_camera_yaw", lambda dx, **_kw: yaws.append(dx))
+
+    class _WalkSession:
+        stopping = False
+        book_tpl = object()
+
+        def __init__(self) -> None:
+            self.step = 0
+            self.jumps = 0
+            self.holds: list[int] = []
+
+        def sleep(self, _s: float) -> bool:
+            return True
+
+        def grab(self) -> np.ndarray:
+            # Slightly changing scene brightness each step so frame diff > 4.5
+            return np.full((720, 1280, 3), (30 + self.step * 15) % 240, dtype=np.uint8)
+
+        def detect_reward_book(self, _img):
+            # Step 0..3: steady straight approach; Step 4: single-frame dip (0.50); Step 5: reached prompt!
+            seq = [
+                (668, 136, 0.85),
+                (668, 124, 0.84),
+                (668, 112, 0.83),
+                (668, 100, 0.82),
+                (668, 95, 0.50),  # single-frame dip: must NOT blind-whip +2600!
+                (668, 90, 0.80),
+            ]
+            idx = min(self.step, len(seq) - 1)
+            self.step += 1
+            return seq[idx]
+
+        def ocr(self, _img=None, roi=None):
+            if self.step >= 6:
+                return [("领取奖励", [600, 340, 80, 24], 0.99), ("可消耗精力", [500, 300, 90, 20], 0.99)]
+            return []
+
+        def hold_key(self, vk: int, _sec: float) -> None:
+            self.holds.append(vk)
+
+        def jump_forward(self, _sec: float = 0.55) -> None:
+            self.jumps += 1
+
+        def press_key(self, _vk: int, post_delay: float = 0.0) -> None:
+            pass
+
+        def release_all_inputs(self) -> None:
+            pass
+
+    ws = _WalkSession()
+    assert combat_mod.track_and_open_reward_beacon(ws, max_steps=10) is True  # type: ignore[arg-type]
+    assert ws.jumps == 0
+    assert not any(abs(dx) >= 1500 for dx in yaws)

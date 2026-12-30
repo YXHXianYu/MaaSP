@@ -11,6 +11,7 @@ if _AGENT_DIR not in sys.path:
 
 import sp_close  # noqa: E402, F401 - registers SP_CloseGamePC custom action
 import sp_coffee  # noqa: E402, F401 - registers SP_CoffeeIdleClear custom action
+import sp_gift  # noqa: E402, F401 - registers SP_GiftDailySend custom action
 import sp_stamina  # noqa: E402, F401 - registers SP_StaminaDailyPrep custom action
 
 

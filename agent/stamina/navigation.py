@@ -11,6 +11,7 @@ from win32_utils import focus_game_window, turn_camera_yaw
 from stamina.catalog import (
     FIXED_DIFFICULTY_TIERS,
     TRAINING_CATEGORIES,
+    TRAINING_DUNGEONS,
     VK_A,
     VK_D,
     VK_ESC,
@@ -60,14 +61,21 @@ def open_training_category(session: GameSession, category_key: str) -> tuple[int
     items = session.ocr()
     stamina = session.parse_stamina(items)
 
-    # Click left sidebar category (日常筹备 / 潜质探索 / 手法积累) & verify its anchor card
+    # Click left sidebar category (日常筹备 / 潜质探索 / 行装整顿 / 手法积累) & verify any category card is visible
+    cat_dungeons = [d for d in TRAINING_DUNGEONS.values() if d.category == cat.key]
     for _ in range(4):
         if session.stopping:
             return stamina
         items = session.ocr()
         if stamina is None:
             stamina = session.parse_stamina(items)
-        if any(cat.anchor_keyword in t for t, _, _ in items):
+        # Never mistake the default 「培养目标」 recommendation page (which lists dungeons like 实战锻炼/重力实验)
+        # for an actual category page!
+        on_cultivation_goal = any(("培养还需获取资源" in t or "更换培养目标" in t) for t, _, _ in items)
+        if not on_cultivation_goal and (
+            any(cat.anchor_keyword in t for t, _, _ in items)
+            or any(re.search(d.card_regex, t) for d in cat_dungeons for t, _, _ in items)
+        ):
             return stamina
         cat_btn = [b for t, b, _ in items if cat.sidebar_label in t and b[0] < 360]
         if cat_btn:
@@ -92,7 +100,22 @@ def try_teleport_to_dungeon(session: GameSession, dungeon: TrainingDungeon) -> s
         return "aborted"
 
     found_title, target_box = find_card_go_button(dungeon, items)
-    if target_box is None and (dungeon.needs_scroll or not found_title):
+    if target_box is None and cat.card_layout == "tall_horizontal":
+        # 4-column horizontal carousel (行装整顿): swipe right-to-left for cards 5-8, left-to-right for cards 1-4
+        swipe_seq = (
+            [(1020, 380, 380, 380), (1020, 380, 380, 380)]
+            if dungeon.needs_scroll
+            else [(380, 380, 1020, 380), (380, 380, 1020, 380)]
+        )
+        for sx0, sy0, sx1, sy1 in swipe_seq:
+            logger.info("Scrolling horizontal strip (%d->%d) to expose 「前往」 for %s...", sx0, sx1, dungeon.name)
+            session.ctrl.post_swipe(sx0, sy0, sx1, sy1, 450).wait()
+            session.sleep(0.8)
+            items = session.ocr()
+            found_title, target_box = find_card_go_button(dungeon, items)
+            if target_box is not None:
+                break
+    elif target_box is None and (dungeon.needs_scroll or not found_title):
         logger.info("Scrolling card grid vertically to expose 「前往」 for %s...", dungeon.name)
         session.ctrl.post_swipe(760, 560, 760, 220, 400).wait()
         session.sleep(0.9)
@@ -186,6 +209,7 @@ def approach_and_open_hourglass(session: GameSession, dungeon_name: str = "") ->
                 "日常筹备" in t
                 or "手法积累" in t
                 or "潜质探索" in t
+                or "行装整顿" in t
                 or (dungeon_name and dungeon_name in t)
             )
         ]

@@ -1,0 +1,104 @@
+{
+    "SP_GiftDailySend": {
+        "desc": "自动买礼物与送礼（① 背包储备扫描 + 喜好解析 → ② 银河商港统一补买 → ③ 事务所统一送礼）",
+        "recognition": "DirectHit",
+        "action": "Custom",
+        "custom_action": "SP_GiftDailySend",
+        "focus": {
+            "Node.Action.Starting": "开始执行「自动送礼」任务"
+        },
+        "next": [
+            "SP_NoOp"
+        ]
+    },
+    "SP_Gift_CfgGlobal": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "attach": {
+            "default_ratio": "P3G0",
+            "default_auto_buy_gold": false,
+            "default_auto_buy_purple": true,
+            "min_coin_reserve": 50000
+        }
+    },
+    "SP_Gift_CfgSlot1": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "attach": {
+            "character": "none",
+            "mode": "default"
+        }
+    },
+    "SP_Gift_CfgSlot2": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "attach": {
+            "character": "none",
+            "mode": "default"
+        }
+    },
+    "SP_Gift_CfgSlot3": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "attach": {
+            "character": "none",
+            "mode": "default"
+        }
+    },
+    "SP_Gift_CfgSlot4": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "attach": {
+            "character": "none",
+            "mode": "default"
+        }
+    },
+    "SP_Gift_CfgSlot5": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "attach": {
+            "character": "none",
+            "mode": "default"
+        }
+    },
+    "SP_Gift_CfgSlot6": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "attach": {
+            "character": "none",
+            "mode": "default"
+        }
+    },
+    "SP_Gift_CfgSlot7": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "attach": {
+            "character": "none",
+            "mode": "default"
+        }
+    },
+    "SP_Gift_CfgSlot8": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "attach": {
+            "character": "none",
+            "mode": "default"
+        }
+    },
+    "SP_Gift_CfgSlot9": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "attach": {
+            "character": "none",
+            "mode": "default"
+        }
+    },
+    "SP_Gift_CfgSlot10": {
+        "recognition": "DirectHit",
+        "action": "DoNothing",
+        "attach": {
+            "character": "none",
+            "mode": "default"
+        }
+    }
+}

@@ -13,9 +13,18 @@ from win32_utils import (
     MOUSEEVENTF_MIDDLEUP,
     MOUSEEVENTF_RIGHTDOWN,
     MOUSEEVENTF_RIGHTUP,
+    SCAN_1,
+    SCAN_2,
+    SCAN_3,
+    SCAN_4,
     SCAN_E,
     SCAN_LSHIFT,
     SCAN_Q,
+    SCAN_W,
+    VK_1,
+    VK_2,
+    VK_3,
+    VK_4,
     VK_LSHIFT,
     center_cursor_in_game_window,
     focus_game_window,
@@ -121,10 +130,18 @@ def _execute_dodge(now: float) -> float:
     return now + 0.28
 
 
+_PARTY_SLOT_KEYS = (
+    (VK_1, SCAN_1),
+    (VK_2, SCAN_2),
+    (VK_3, SCAN_3),
+    (VK_4, SCAN_4),
+)
+
+
 def run_combat_until_finished(
     session: GameSession,
     auto_combat: bool = True,
-    max_sec: float = 150.0,
+    max_sec: float = 200.0,
     *,
     auto_parry: bool = True,
     auto_dodge: bool = True,
@@ -134,6 +151,7 @@ def run_combat_until_finished(
     center_cursor_in_game_window()
     t0 = time.monotonic()
     saw_combat = False
+    locked_on = False
     last_progress_log = ""
     last_log_t = 0.0
     last_ocr_t = -10.0
@@ -142,7 +160,9 @@ def run_combat_until_finished(
     last_attack_t = 0.0
     last_e_t = 0.0
     last_q_t = 0.0
-    last_lock_t = -10.0
+    last_step_w_t = t0
+    last_swap_t = t0
+    swap_idx = 0
     pause_attack_until = 0.0
     flash_state = FlashReactionState()
     hp_monitor = CombatHpMonitor(start_t=t0, sample_interval_sec=0.5)
@@ -294,12 +314,11 @@ def run_combat_until_finished(
                             last_progress_log = cur_prog
                             last_log_t = now
                 elif slot == 1:
-                    # Center banner ('历练完成' / '历练成功' / '挑战成功') + safety refill modal check
+                    # Center banner ('历练完成' / '历练成功' / '挑战成功' / '战斗失败') + safety refill modal check
                     cx0 = max(0, w_img // 2 - 260)
                     items = session.ocr(img, roi=[cx0, 140, min(520, w_img - cx0), 260])
                     if session.dismiss_safe_if_refill(items):
                         return False
-                    texts = [t for t, _, _ in items]
                     if any(("历练完成" in t or "历练成功" in t or "挑战成功" in t) for t, _, _ in items):
                         hp_summary = hp_monitor.summary()
                         combat_debug_logger.info(
@@ -318,6 +337,31 @@ def run_combat_until_finished(
                         )
                         session.sleep(1.0)
                         return True
+                    if any(("战斗失败" in t or "挑战失败" in t) for t, _, _ in items):
+                        hp_summary = hp_monitor.summary()
+                        combat_debug_logger.info(
+                            "=== Combat end (defeat, %.1fs, parry=%d, dodge=%d, %s) ===",
+                            now - t0,
+                            parry_count,
+                            dodge_count,
+                            hp_summary,
+                        )
+                        logger.warning(
+                            "Combat defeat detected in %.1fs! Clicking 「复苏」... (parry=%d, dodge=%d, %s)",
+                            now - t0,
+                            parry_count,
+                            dodge_count,
+                            hp_summary,
+                        )
+                        rev_x0 = max(0, w_img // 2 - 180)
+                        rev_items = session.ocr(img, roi=[rev_x0, max(0, h_img - 105), min(360, w_img - rev_x0), 90])
+                        rev_box = next((b for t, b, _ in rev_items if "复苏" in t), None)
+                        if rev_box is not None:
+                            session.click_box(rev_box)
+                        else:
+                            session.click(w_img // 2, int(h_img * 0.915))
+                        session.sleep(2.5)
+                        return False
                 else:
                     # Bottom-right Main World HUD ('功能轮盘') — 16:10 safe (w=0)
                     rx0 = max(0, w_img - 260)
@@ -354,18 +398,31 @@ def run_combat_until_finished(
 
             # 3. Non-blocking offensive actions interleaved between high-FPS visual checks
             if not flash_state.has_pending_dodge:
-                if now - last_lock_t >= 2.5:
-                    mouse_click_flag(MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, 0.025)
-                    last_lock_t = now
+                # Middle-click toggles lock-on; click ONCE after combat begins (do not toggle off every 2.5s!)
+                if not locked_on and (saw_combat or (now - t0 >= 1.5)):
+                    mouse_click_flag(MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, 0.03)
+                    locked_on = True
 
                 if now >= pause_attack_until:
-                    if now - last_e_t >= 3.5:
-                        send_key_tap(VK_E, SCAN_E, 0.03)
-                        last_e_t = now
-                    elif now - last_q_t >= 6.2:
-                        send_key_tap(VK_Q, SCAN_Q, 0.03)
+                    if now - last_swap_t >= 8.5:
+                        swap_idx = (swap_idx + 1) % len(_PARTY_SLOT_KEYS)
+                        vk_slot, scan_slot = _PARTY_SLOT_KEYS[swap_idx]
+                        send_key_tap(vk_slot, scan_slot, 0.035)
+                        last_swap_t = now
+                        # Immediately allow incoming teammate to fire Ultimate (Q) and Skill (E)
+                        last_q_t = 0.0
+                        last_e_t = 0.0
+                    elif now - last_q_t >= 4.0:
+                        send_key_tap(VK_Q, SCAN_Q, 0.035)
                         last_q_t = now
-                    elif now - last_attack_t >= 0.13:
+                    elif now - last_e_t >= 2.4:
+                        send_key_tap(VK_E, SCAN_E, 0.035)
+                        last_e_t = now
+                    elif now - last_step_w_t >= 3.0:
+                        # Brief forward gap-close so melee characters stay in attack range after dodges/leaps
+                        send_key_tap(VK_W, SCAN_W, 0.16)
+                        last_step_w_t = now
+                    elif now - last_attack_t >= 0.12:
                         mouse_click_flag(MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, 0.04)
                         last_attack_t = now
 
@@ -391,11 +448,14 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
         logger.warning("reward_book_marker.png template missing, falling back to straight W approach.")
 
     stuck_turns = 0
+    miss_streak = 0
+    last_turn_sign = 1
     turn_streak = 0
     yaw_stall_streak = 0
     forward_stuck = 0
     unstuck_count = 0
     last_w_pos: tuple[int, int] | None = None
+    prev_w_img = None
     prev_err: int | None = None
     prev_turn_bx: int | None = None
     prev_turn_img = None
@@ -410,8 +470,10 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
             cx_screen = w // 2
 
             # Run fast template detection first so large-angle in-place turns skip heavy OCR.
+            # Hysteresis: 0.62 to acquire fresh, 0.56 to continue tracking an already-locked beacon.
             book = session.detect_reward_book(img)
-            if book is not None and book[2] >= 0.60:
+            detect_thresh = 0.56 if prev_err is not None else 0.62
+            if book is not None and book[2] >= detect_thresh:
                 bx, by, _ = book
                 err = bx - cx_screen
                 dx, should_walk, yaw_steps = compute_beacon_yaw_step(
@@ -419,6 +481,9 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
                 )
                 if not should_walk:
                     stuck_turns = 0
+                    miss_streak = 0
+                    if dx != 0:
+                        last_turn_sign = 1 if dx > 0 else -1
                     if prev_turn_bx is not None and abs(bx - prev_turn_bx) < 6:
                         yaw_stall_streak += 1
                     else:
@@ -486,6 +551,7 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
                     prev_err = err
                     session.sleep(0.12)
                     last_w_pos = None
+                    prev_w_img = None
                     forward_stuck = 0
                     continue
 
@@ -510,28 +576,55 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
                 continue
 
             bx, by, max_val = book
-            if max_val < 0.60:
+            if max_val < detect_thresh:
+                miss_streak += 1
+                if miss_streak == 1 and prev_err is not None:
+                    # Single-frame score dip: never violently whip camera! If nearly centered, step gently
+                    # forward (icon often rises off top edge right before 「F 领取奖励」 appears).
+                    if abs(prev_err) <= 180:
+                        logger.info(
+                            "Beacon step %d: 单帧丢失宝箱标 (val=%.2f, prev_err=%+d) -> 轻步前探 W 0.22s",
+                            step,
+                            max_val,
+                            prev_err,
+                        )
+                        session.hold_key(VK_W, 0.22)
+                    else:
+                        logger.info(
+                            "Beacon step %d: 单帧丢失宝箱标 (val=%.2f, prev_err=%+d) -> 暂停复采",
+                            step,
+                            max_val,
+                            prev_err,
+                        )
+                    session.sleep(0.12)
+                    continue
+
                 stuck_turns += 1
                 turn_streak = 0
                 yaw_stall_streak = 0
                 forward_stuck = 0
                 last_w_pos = None
+                prev_w_img = None
                 prev_err = None
                 prev_turn_bx = None
                 prev_turn_img = None
                 if stuck_turns % 4 == 0:
                     session.hold_key(VK_S, 0.35)
                     session.press_key(VK_SPACE, post_delay=0.15)
-                logger.info("Beacon step %d: 视野未发现宝箱标 (val=%.2f) -> 盲搜右转 +2600", step, max_val)
-                turn_camera_yaw(2600, steps=16, step_delay=0.015)
+                sweep_dx = last_turn_sign * 1800
+                logger.info("Beacon step %d: 视野未发现宝箱标 (val=%.2f) -> 盲搜扫角 %+d", step, max_val, sweep_dx)
+                turn_camera_yaw(sweep_dx, steps=12, step_delay=0.015)
                 session.sleep(0.12)
                 continue
 
             stuck_turns = 0
+            miss_streak = 0
             err = bx - cx_screen
             dx, _should_walk, yaw_steps = compute_beacon_yaw_step(
                 bx, w, prev_err=prev_err, beacon_y=by, screen_height=h
             )
+            if dx != 0:
+                last_turn_sign = 1 if dx > 0 else -1
             prev_err = err
             turn_streak = 0
             yaw_stall_streak = 0
@@ -539,16 +632,26 @@ def track_and_open_reward_beacon(session: GameSession, max_steps: int = 45) -> b
             prev_turn_img = None
 
             if last_w_pos is not None:
-                if abs(bx - last_w_pos[0]) < 24 and abs(by - last_w_pos[1]) < 18:
+                # Only count as obstacle-stuck when BOTH icon position barely moved (|Δx|<10, |Δy|<6)
+                # AND the 3D scene itself froze (mean frame diff < 4.5); normal straight walking moves
+                # `by` steadily by ~6..14px per 0.30s W step and must NEVER trigger obstacle vaulting!
+                w_img_diff = (
+                    float(cv2.absdiff(prev_w_img, img).mean())
+                    if prev_w_img is not None and prev_w_img.shape == img.shape
+                    else 0.0
+                )
+                if abs(bx - last_w_pos[0]) < 10 and abs(by - last_w_pos[1]) < 6 and w_img_diff < 4.5:
                     forward_stuck += 1
                 else:
                     forward_stuck = 0
             last_w_pos = (bx, by)
+            prev_w_img = img
 
             if forward_stuck >= 3:
                 unstuck_count += 1
                 forward_stuck = 0
                 last_w_pos = None
+                prev_w_img = None
                 prev_err = None
                 phase = unstuck_count % 3
                 if phase == 1:

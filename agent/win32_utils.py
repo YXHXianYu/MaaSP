@@ -40,7 +40,19 @@ KEYEVENTF_SCANCODE = 0x0008
 
 # Hardware scancodes (Set 1) for reliable UE5 foreground input
 VK_LSHIFT = 0xA0
+VK_1 = 0x31
+VK_2 = 0x32
+VK_3 = 0x33
+VK_4 = 0x34
+SCAN_1 = 0x02
+SCAN_2 = 0x03
+SCAN_3 = 0x04
+SCAN_4 = 0x05
 SCAN_LSHIFT = 0x2A
+SCAN_W = 0x11
+SCAN_A = 0x1E
+SCAN_S = 0x1F
+SCAN_D = 0x20
 SCAN_E = 0x12
 SCAN_Q = 0x10
 

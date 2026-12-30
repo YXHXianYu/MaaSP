@@ -15,6 +15,7 @@ from win32_utils import release_mouse_buttons
 
 from stamina.catalog import (
     FORBIDDEN_REFILL_KEYWORDS,
+    TRAINING_CATEGORIES,
     VK_ESC,
     VK_SPACE,
     VK_W,
@@ -75,16 +76,37 @@ def find_card_go_button(
     dungeon: TrainingDungeon,
     items: list[OcrItem],
 ) -> tuple[bool, list[int] | None]:
-    """Locate the dungeon card title and its matching 「前往」 button directly beneath it."""
+    """Locate the dungeon card title and its matching 「前往」 button beneath it (grid or tall-card strip)."""
+    cat = TRAINING_CATEGORIES.get(dungeon.category)
+    is_tall = cat is not None and cat.card_layout == "tall_horizontal"
+
+    min_title_x = 330 if is_tall else 350
+    max_title_y = 260 if is_tall else 560
     title_boxes = [
         b
         for t, b, _ in items
-        if re.search(dungeon.card_regex, t) and b[0] >= 350 and 180 <= b[1] <= 560
+        if re.search(dungeon.card_regex, t) and b[0] >= min_title_x and 170 <= b[1] <= max_title_y
     ]
     if not title_boxes:
         return False, None
 
     tx, ty = title_boxes[0][0], title_boxes[0][1]
+    if is_tall:
+        go_boxes = [
+            b
+            for t, b, _ in items
+            if t.strip() == "前往" and b[0] >= 360 and 500 <= b[1] <= 610
+        ]
+        candidates = [
+            gb
+            for gb in go_boxes
+            if (-15 <= (gb[0] - tx) <= 135) and (260 <= (gb[1] - ty) <= 400)
+        ]
+        if candidates:
+            candidates.sort(key=lambda gb: abs((gb[0] - tx) - 61) + abs((gb[1] - ty) - 342))
+            return True, candidates[0]
+        return True, None
+
     go_boxes = [
         b
         for t, b, _ in items
@@ -108,6 +130,17 @@ class GameSession:
         self.ctx = context
         self.ctrl = context.tasker.controller
         self.book_tpl = find_template("reward_book_marker.png")
+        self._book_gray: np.ndarray | None = None
+        self._book_mask: np.ndarray | None = None
+        if self.book_tpl is not None:
+            # Strip flat purple background margin (right cols 19..27 & top 3 rows on canonical 19x28 template)
+            # and match only white icon body + dark outline so bright sky/courtyard backgrounds never hurt score.
+            crop = self.book_tpl[3:19, 0:19] if self.book_tpl.shape[:2] == (19, 28) else self.book_tpl
+            gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY) if crop.ndim == 3 else crop
+            mask = ((gray >= 165) | (gray <= 82)).astype(np.uint8) * 255
+            if int((mask > 0).sum()) >= 60:
+                self._book_gray = gray
+                self._book_mask = mask
         self.lock_tpl = find_template("difficulty_lock.png")
         self._held_vks: set[int] = set()
         self._last_w: int = 1280
@@ -205,14 +238,24 @@ class GameSession:
         release_mouse_buttons()
 
     def detect_reward_book(self, img: np.ndarray) -> tuple[int, int, float] | None:
-        """Match floating white reward book icon, masking out the top-left minimap."""
+        """Match floating white reward book icon (background-invariant foreground mask)."""
         if self.book_tpl is None:
             return None
-        res_m = cv2.matchTemplate(img, self.book_tpl, cv2.TM_CCOEFF_NORMED)
+        if self._book_gray is not None and self._book_mask is not None:
+            im_gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
+            res_m = cv2.matchTemplate(im_gray, self._book_gray, cv2.TM_CCOEFF_NORMED, mask=self._book_mask)
+            res_m = np.nan_to_num(res_m, nan=-1.0, posinf=-1.0, neginf=-1.0)
+            th, tw = self._book_gray.shape[:2]
+        else:
+            res_m = cv2.matchTemplate(img, self.book_tpl, cv2.TM_CCOEFF_NORMED)
+            th, tw = self.book_tpl.shape[:2]
+        # Mask out top-left minimap & bottom-left party wheel
         res_m[:220, :220] = -1.0
+        if res_m.shape[0] > 500:
+            res_m[500:, :260] = -1.0
         _, max_val, _, max_loc = cv2.minMaxLoc(res_m)
-        bx = max_loc[0] + self.book_tpl.shape[1] // 2
-        by = max_loc[1] + self.book_tpl.shape[0] // 2
+        bx = max_loc[0] + tw // 2
+        by = max_loc[1] + th // 2
         return bx, by, float(max_val)
 
     def dismiss_safe_if_refill(self, items: list[OcrItem]) -> bool:
