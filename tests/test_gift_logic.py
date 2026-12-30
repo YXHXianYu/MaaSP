@@ -286,3 +286,63 @@ def test_sp_gift_daily_send_three_phase_orchestration(monkeypatch) -> None:
         "phase3_gift:新角色Y:g0p3",
         "return_world",
     ]
+
+
+def test_office_table_bypass_and_quest_occupied_toast(monkeypatch, caplog) -> None:
+    import gift.session as session_mod
+    from gift.session import VK_ESC, GiftSession
+
+    class _DummyCtrl:
+        cached_image = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    class _DummyTasker:
+        controller = _DummyCtrl()
+        stopping = False
+
+    class _DummyCtx:
+        tasker = _DummyTasker()
+
+    # 1. Table-bypass approach stops immediately once 「对话 / 互动」 prompt appears
+    sess = GiftSession(_DummyCtx(), matcher=object())  # type: ignore[arg-type]
+    taps: list[tuple[int, int, float]] = []
+    prompt_checks = {"n": 0}
+
+    def _fake_prompt(_img=None) -> bool:
+        prompt_checks["n"] += 1
+        # Initial check + first 3 walk steps see no prompt; 4th walk step lands beside NPC
+        return prompt_checks["n"] >= 5
+
+    monkeypatch.setattr(session_mod, "focus_game_window", lambda: True)
+    monkeypatch.setattr(session_mod, "send_key_tap", lambda vk, sc, dur: taps.append((vk, sc, dur)))
+    monkeypatch.setattr(sess, "_has_office_interact_prompt", _fake_prompt)
+    monkeypatch.setattr(sess, "sleep", lambda _sec: True)
+
+    assert sess._approach_office_character("厄什栗") is True
+    assert len(taps) == 4
+
+    # 2. Quest-occupied toast logs clear warning and cleanly presses ESC to close 同谋
+    keys_pressed: list[int] = []
+    clicks: list[tuple[int, int]] = []
+    ocr_calls = {"n": 0}
+
+    def _fake_ocr(_img=None, roi=None):
+        ocr_calls["n"] += 1
+        if ocr_calls["n"] == 1:
+            return [("赠礼", [541, 152, 36, 20], 0.99)]
+        if ocr_calls["n"] == 2:
+            # Popup ROI has no 确认 button
+            return []
+        # Top-center toast ROI shows quest-occupied notice
+        return [("法索已被任务占用，请取消任务追踪后再试", [504, 95, 278, 18], 0.99)]
+
+    monkeypatch.setattr(sess, "open_accomplice_page", lambda: True)
+    monkeypatch.setattr(sess, "select_character_in_accomplice", lambda _name: True)
+    monkeypatch.setattr(sess, "click", lambda x, y, post_delay=0.6: clicks.append((x, y)))
+    monkeypatch.setattr(sess, "grab", lambda: np.zeros((720, 1280, 3), dtype=np.uint8))
+    monkeypatch.setattr(sess, "ocr", _fake_ocr)
+    monkeypatch.setattr(sess, "press_key", lambda vk, post_delay=0.8: keys_pressed.append(vk))
+
+    with caplog.at_level("WARNING"):
+        assert sess._teleport_to_character_in_office("法索") is False
+    assert VK_ESC in keys_pressed
+    assert any("法索已被任务占用" in rec.message for rec in caplog.records)

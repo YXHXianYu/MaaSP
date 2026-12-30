@@ -8,7 +8,14 @@ from typing import Any
 
 import numpy as np
 from log_utils import get_logger
-from win32_utils import focus_game_window
+from win32_utils import (
+    SCAN_A,
+    SCAN_D,
+    SCAN_S,
+    SCAN_W,
+    focus_game_window,
+    send_key_tap,
+)
 
 from gift.config import (
     GIFT_CATALOG,
@@ -29,6 +36,10 @@ from gift.vision import (
 logger = get_logger("Gift")
 
 VK_ESC = 27
+VK_W = 0x57
+VK_A = 0x41
+VK_S = 0x53
+VK_D = 0x44
 VK_E = 0x45
 VK_F = 0x46
 VK_Q = 0x51
@@ -438,6 +449,45 @@ class GiftSession:
     # Phase 3: Unified Office Gifting (同谋 → 赠礼 → 事务所 F → 赠送礼物)
     # ------------------------------------------------------------------
 
+    def _has_office_interact_prompt(self, img: np.ndarray | None = None) -> bool:
+        """Check whether the center-right 「F 对话 / 互动」 prompt is visible in the office."""
+        if img is None:
+            img = self.grab()
+        h, w = img.shape[:2]
+        mid = self.ocr(img, roi=[int(w * 0.42), int(h * 0.34), int(w * 0.36), int(h * 0.34)])
+        return any(("对话" in t or "互动" in t) for t, _, _ in mid)
+
+    def _approach_office_character(self, char_name: str = "") -> bool:
+        """Walk around the central office sand table when teleport lands across the table from the NPC."""
+        if self._has_office_interact_prompt():
+            return True
+        logger.info(
+            "传送落地后未直接检测到「对话/互动」提示（可能与「%s」隔着事务所沙盘桌），尝试自动绕桌接近...",
+            char_name or "目标角色",
+        )
+        focus_game_window()
+        # Verified 720p office path: 1 short step W, then detour east aisle (D -> W -> A) around the sand table
+        walk_steps = (
+            ("W", VK_W, SCAN_W, 0.50),
+            ("D", VK_D, SCAN_D, 1.05),
+            ("W", VK_W, SCAN_W, 0.95),
+            ("W", VK_W, SCAN_W, 0.90),
+            ("A", VK_A, SCAN_A, 0.85),
+            ("A", VK_A, SCAN_A, 0.85),
+            ("A", VK_A, SCAN_A, 0.85),
+            ("S", VK_S, SCAN_S, 0.50),
+        )
+        for idx, (label, vk, scan, dur) in enumerate(walk_steps, start=1):
+            if self.stopping:
+                return False
+            send_key_tap(vk, scan, dur)
+            self.sleep(0.30)
+            if self._has_office_interact_prompt():
+                logger.info("绕桌接近「%s」成功 (step %d: %s)，已出现「对话/互动」提示。", char_name or "目标角色", idx, label)
+                return True
+        logger.warning("绕桌接近「%s」后仍未检测到「对话/互动」提示。", char_name or "目标角色")
+        return False
+
     def _teleport_to_character_in_office(self, char_name: str) -> bool:
         """From any screen: open 同谋, select `char_name`, click 赠礼 → 确认 to land right in front of them."""
         if not self.open_accomplice_page():
@@ -458,33 +508,44 @@ class GiftSession:
             self.click(int(round(548 * scale)), int(round(190 * scale)), post_delay=1.2)
 
         # Confirm teleport popup: "是否返回事务所，向 XX 赠送礼物?" -> 确认
-        popup = self.ocr(roi=[380, 240, 520, 240])
+        img_pop = self.grab()
+        hp, wp = img_pop.shape[:2]
+        popup = self.ocr(img_pop, roi=[int(wp * 0.28), int(hp * 0.32), int(wp * 0.44), int(hp * 0.36)])
         confirm_boxes = [b for t, b, _ in popup if t.strip() == "确认"]
         if confirm_boxes:
             self.click_box(confirm_boxes[0], post_delay=1.5)
         else:
-            # Possibly already in office or popup didn't appear
-            logger.warning("点击「赠礼」后未看到返回事务所确认弹窗。")
+            # Check top-center toast for quest occupation ("XX已被任务占用，请取消任务追踪后再试")
+            toast = self.ocr(img_pop, roi=[int(wp * 0.25), int(hp * 0.08), int(wp * 0.50), int(hp * 0.14)])
+            toast_text = " ".join(t for t, _, _ in toast).strip()
+            if any(k in toast_text for k in ("任务占用", "已被任务", "取消任务")):
+                logger.warning("「%s」当前被游戏任务占用（%s），自动跳过该角色。", char_name, toast_text)
+            else:
+                logger.warning("点击「赠礼」后未看到返回事务所确认弹窗 (toast=%s)。", toast_text or "无")
+            self.press_key(VK_ESC, post_delay=1.0)
             return False
 
-        # Wait up to 14s for office scene to finish loading (shows 对话 / 互动 / 功能轮盘)
+        # Wait up to 14s for office scene to finish loading (prefer 「对话 / 互动」 prompt, else allow 1s settle)
+        world_seen_ticks = 0
         for _ in range(28):
             if self.stopping:
                 return False
             img = self.grab()
-            h, w = img.shape[:2]
-            mid = self.ocr(img, roi=[int(w * 0.42), int(h * 0.40), int(w * 0.30), int(h * 0.25)])
-            if any(("对话" in t or "互动" in t) for t, _, _ in mid):
-                self.sleep(0.5)
+            if self._has_office_interact_prompt(img):
+                self.sleep(0.4)
                 return True
             if self.is_main_world():
-                self.sleep(0.5)
-                return True
+                world_seen_ticks += 1
+                if world_seen_ticks >= 3:
+                    return True
             self.sleep(0.5)
         return False
 
-    def _open_office_gift_panel(self) -> bool:
+    def _open_office_gift_panel(self, char_name: str = "") -> bool:
         """Standing in front of the character in office, reliably open 对话 → 赠送礼物."""
+        if not self._has_office_interact_prompt():
+            self._approach_office_character(char_name)
+
         for attempt in range(4):
             if self.stopping:
                 return False
@@ -512,6 +573,13 @@ class GiftSession:
                 self.scroll_down(1, post_delay=0.45)
                 continue
 
+            # Unexpected dialogue without 赠送礼物 -> click 离开 if visible
+            leave_boxes = [b for t, b, _ in items if t.strip() == "离开" and b[0] >= 850]
+            if leave_boxes:
+                self.click_box(leave_boxes[0], post_delay=1.0)
+                self.scroll_down(1, post_delay=0.45)
+                continue
+
             # Still in office -> try scrolling down once before next F
             self.scroll_down(1, post_delay=0.45)
         return False
@@ -535,7 +603,7 @@ class GiftSession:
             logger.warning("无法传送至事务所向「%s」送礼，跳过该角色。", char_name)
             return 0, 0, None
 
-        if not self._open_office_gift_panel():
+        if not self._open_office_gift_panel(char_name):
             logger.warning("无法打开「%s」的赠送礼物界面，跳过该角色。", char_name)
             return 0, 0, None
 
