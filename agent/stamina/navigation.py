@@ -69,8 +69,12 @@ def open_training_category(session: GameSession, category_key: str) -> tuple[int
         items = session.ocr()
         if stamina is None:
             stamina = session.parse_stamina(items)
-        if any(cat.anchor_keyword in t for t, _, _ in items) or any(
-            re.search(d.card_regex, t) for d in cat_dungeons for t, _, _ in items
+        # Never mistake the default 「培养目标」 recommendation page (which lists dungeons like 实战锻炼/重力实验)
+        # for an actual category page!
+        on_cultivation_goal = any(("培养还需获取资源" in t or "更换培养目标" in t) for t, _, _ in items)
+        if not on_cultivation_goal and (
+            any(cat.anchor_keyword in t for t, _, _ in items)
+            or any(re.search(d.card_regex, t) for d in cat_dungeons for t, _, _ in items)
         ):
             return stamina
         cat_btn = [b for t, b, _ in items if cat.sidebar_label in t and b[0] < 360]

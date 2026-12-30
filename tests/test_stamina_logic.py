@@ -591,3 +591,58 @@ def test_backend_file_logger_writes_file_only_without_stdout(tmp_path, capsys) -
     assert captured.err == ""
     text = (tmp_path / "combat-test.log").read_text(encoding="utf-8")
     assert "[HP] 1.0s 96% (-4%)" in text
+
+
+def test_open_training_category_does_not_mistake_cultivation_goal_page(monkeypatch) -> None:
+    import stamina.navigation as nav_mod
+
+    monkeypatch.setattr(nav_mod, "focus_game_window", lambda: True)
+
+    class _FakeSession:
+        stopping = False
+
+        def __init__(self) -> None:
+            self.clicked_boxes: list[list[int]] = []
+            self.on_asc_tab = False
+
+        def ensure_main_world(self) -> bool:
+            return True
+
+        def press_key(self, _vk: int, post_delay: float = 0.0) -> None:
+            pass
+
+        def click_box(self, box: list[int], post_delay: float = 0.0) -> None:
+            self.clicked_boxes.append(box)
+            if box == [200, 337, 64, 20]:
+                self.on_asc_tab = True
+
+        def click(self, _x: int, _y: int, post_delay: float = 0.0) -> None:
+            pass
+
+        def parse_stamina(self, _items) -> tuple[int, int]:
+            return (158, 240)
+
+        def ocr(self, _img=None, roi=None):
+            if not self.on_asc_tab:
+                # Default 「培养目标」 page lists 「重力实验」 & 「实战锻炼」 on the right pane!
+                return [
+                    ("待办事项", [70, 25, 51, 14], 0.99),
+                    ("历练", [70, 41, 36, 21], 0.99),
+                    ("潜质探索", [200, 337, 64, 20], 0.99),
+                    ("培养还需获取资源", [365, 199, 133, 22], 0.99),
+                    ("重力实验", [400, 383, 74, 23], 0.99),
+                    ("更换培养目标", [932, 543, 100, 23], 0.99),
+                ]
+            return [
+                ("待办事项", [70, 25, 51, 14], 0.99),
+                ("历练", [70, 41, 36, 21], 0.99),
+                ("潜质探索", [200, 337, 64, 20], 0.99),
+                ("燃烧实验", [380, 200, 74, 23], 0.99),
+            ]
+
+    sess = _FakeSession()
+    st = nav_mod.open_training_category(sess, "ascension_mat")  # type: ignore[arg-type]
+    assert st == (158, 240)
+    # Must explicitly click the left sidebar 「潜质探索」 button instead of returning on 「培养目标」!
+    assert [200, 337, 64, 20] in sess.clicked_boxes
+    assert sess.on_asc_tab is True
